@@ -14,17 +14,19 @@ export const STYLE = {
   EDGE_COLOR: '#d9d9d9', // one neutral tone for every edge
   ELBOW: 24,           // corner radius of edge bends, world px
   PORTRAITS_ACROSS: 7, // the default view is about this many portraits wide
-  SQUIRCLE: 5,         // portrait shape exponent: 2 = circle, higher = squarer (iOS icons are about 5)
+  STACK_OFFSET: 12,    // how far each album behind the top one peeks out to the right (world px)
   SONGS_SHOWN: 20,
 };
 
 const fmtDate = d3.utcFormat('%b %-d, %Y');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-/** Closed superellipse |x|^n + |y|^n = r^n around (cx, cy): a squircle. */
-const squircle = (r, cx = 0, cy = 0, n = STYLE.SQUIRCLE) => 'M' + d3.range(96).map(i => {
-  const t = i / 96 * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t);
-  return [cx + r * Math.sign(c) * Math.abs(c) ** (2 / n), cy + r * Math.sign(s) * Math.abs(s) ** (2 / n)].map(v => +v.toFixed(4));
-}).join('L') + 'Z';
+// The artist's picture: the cover of the album it was discovered through, else an artist photo
+const picture = n => n.stack?.[0]?.cover ?? n.image ?? null;
+const credit = n => {
+  const p = picture(n);
+  if (!p || p.startsWith('data:')) return '';
+  return /spotifycdn\.com|scdn\.co/.test(p) ? 'Cover: Spotify' : p.includes('fanart.tv') ? 'Photo: fanart.tv' : 'Photo: Wikimedia Commons';
+};
 const initials = name => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => [...w][0]).join('').toUpperCase();
 
 /** SVG path through orthogonal points [[x,y],...], each bend rounded to radius r. */
@@ -64,8 +66,10 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
 
   // --- endless grid: a pattern on a full-screen rect, moved with the zoom; lines on multiples of G
   const defs = svg.append('defs');
-  defs.append('clipPath').attr('id', 'portrait-clip').attr('clipPathUnits', 'objectBoundingBox')
-    .append('path').attr('d', squircle(0.5, 0.5, 0.5));
+  // the shadow a cover casts onto the one behind it: dark at the cover's edge, fading out
+  const cast = defs.append('linearGradient').attr('id', 'cast-shadow');
+  cast.append('stop').attr('offset', 0).attr('stop-color', '#000').attr('stop-opacity', 0.6);
+  cast.append('stop').attr('offset', 1).attr('stop-color', '#000').attr('stop-opacity', 0);
   const pattern = defs.append('pattern').attr('id', 'grid').attr('patternUnits', 'userSpaceOnUse')
     .attr('x', -G / 2).attr('y', -G / 2).attr('width', G).attr('height', G);
   const gridline = pattern.append('path').attr('class', 'gridline').attr('d', `M${G / 2},0V${G}M0,${G / 2}H${G}`);
@@ -94,11 +98,11 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
 
   const nodeTip = n => `<b>${esc(n.name)}</b>
     <div class="row"><span>First listen</span><span>${fmtDate(new Date(n.first))}</span></div>
-    <div class="row"><span>First song</span><span>${esc(n.firstTrack)}</span></div>
+    <div class="row"><span>First song</span><span>${esc(n.firstTrack)}${n.stack?.[0] ? ` <small>(${esc(n.stack[0].name)})</small>` : ''}</span></div>
     <div class="row"><span>Your plays</span><span>${n.plays.toLocaleString()}</span></div>
     <div class="row"><span>ListenBrainz listeners</span><span>${n.listeners ? n.listeners.toLocaleString() : '—'}</span></div>
     <div class="tags">${n.tags.slice(0, 5).map(t => `<i>${esc(t)}</i>`).join('')}</div>
-    <div class="hint">Click to ${expanded.has(n.id) ? 'collapse' : 'expand'} songs${n.image ? ` · Photo: ${n.image.includes('fanart.tv') ? 'fanart.tv' : 'Wikimedia Commons'}` : ''}</div>`;
+    <div class="hint">Click to ${expanded.has(n.id) ? 'collapse' : 'expand'} songs${credit(n) ? ` · ${credit(n)}` : ''}</div>`;
 
   const edgeTip = e => `<b>${esc(e.s.name)} → ${esc(e.t.name)}</b>
     <div class="row"><span>${esc(e.s.name)}'s first song</span><span>${esc(e.s.firstTrack)}</span></div>
@@ -135,7 +139,8 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     return e.source === hovered || e.target === hovered ? 1 : 0.04;
   });
 
-  // --- nodes: squircle portrait, initials underneath (shown when there's no photo or it fails), name below
+  // --- nodes: a stack of album covers (the album you found the artist through on top), initials
+  // underneath (shown when there's no picture or it fails to load), name below
   const nodeSel = gNodes.selectAll('g').data(nodes, n => n.id).join('g').attr('class', 'node')
     .attr('transform', n => `translate(${n.x},${n.y})`)
     .on('mouseenter', (ev, n) => { hovered = n.id; styleEdges(); styleNodes(); })
@@ -145,19 +150,34 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
       expanded.has(n.id) ? expanded.delete(n.id) : expanded.add(n.id);
       drawSongs(); showTip(ev, nodeTip(n));
     });
-  const shape = squircle(R);
-  nodeSel.append('path').attr('class', 'disc').attr('d', shape);
-  nodeSel.append('text').attr('class', 'initials').attr('dy', '0.35em').text(n => initials(n.name));
-  nodeSel.filter(n => n.image).append('image')
-    .attr('href', n => n.image).attr('x', -R).attr('y', -R).attr('width', P).attr('height', P)
-    .attr('preserveAspectRatio', 'xMidYMid slice').attr('clip-path', 'url(#portrait-clip)')
+  const shape = `M${-R},${-R}h${P}v${P}h${-P}Z`; // square cover; images crop to their own box (slice)
+  const addImage = (sel, href) => sel.append('image')
+    .attr('href', href).attr('x', -R).attr('y', -R).attr('width', P).attr('height', P)
+    .attr('preserveAspectRatio', 'xMidYMid slice')
     .on('error', function () {
-      // fanart.tv preview missing -> try the full-size image once; anything else -> show the initials
-      const href = this.getAttribute('href');
-      if (href.includes('assets.fanart.tv/preview/')) this.setAttribute('href', href.replace('/preview/', '/fanart/'));
+      // fanart.tv preview missing -> try the full-size image once; anything else -> plain card / initials
+      const h = this.getAttribute('href');
+      if (h.includes('assets.fanart.tv/preview/')) this.setAttribute('href', h.replace('/preview/', '/fanart/'));
       else this.remove();
     });
-  nodeSel.append('path').attr('class', 'ring').attr('d', shape);
+  // the covers go in their own group, so the stack can lift on hover (CSS) while the name stays put
+  const stackSel = nodeSel.append('g').attr('class', 'stack');
+  const off = STYLE.STACK_OFFSET;
+  // the other albums peek out behind, furthest first; each card in front casts a narrow shadow onto the next
+  stackSel.each(function (n) {
+    const backs = (n.stack ?? []).slice(1);
+    for (let k = backs.length; k >= 1; k--) {
+      const card = d3.select(this).append('g').attr('class', 'back').attr('transform', `translate(${k * off},0)`);
+      card.append('path').attr('class', 'disc').attr('d', shape);
+      if (backs[k - 1].cover) addImage(card, backs[k - 1].cover);
+      d3.select(this).append('rect').attr('class', 'cast').attr('fill', 'url(#cast-shadow)')
+        .attr('x', R + (k - 1) * off).attr('y', -R).attr('width', Math.min(8, off)).attr('height', P);
+    }
+  });
+  stackSel.append('path').attr('class', 'disc').attr('d', shape);
+  stackSel.append('text').attr('class', 'initials').attr('dy', '0.35em').text(n => initials(n.name));
+  stackSel.filter(n => picture(n)).each(function (n) { addImage(d3.select(this), picture(n)); });
+  stackSel.append('path').attr('class', 'ring').attr('d', shape);
   nodeSel.append('text').attr('class', 'name').attr('y', R + 24).text(n => n.name);
 
   const neighbours = id => new Set(edges.filter(e => e.weight >= threshold && (e.source === id || e.target === id))

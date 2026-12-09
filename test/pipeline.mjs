@@ -45,3 +45,21 @@ console.log('routing ok');
   assert.deepEqual(small.lanes, ['jazz', 'rock', 'other', 'untagged']);
   console.log('lane order ok:', g3.lanes.join(' > '));
 }
+
+// album stack: the way-in album on top, then the most-played others; account-data export gets no albums
+{
+  const rec = (ts, track, album, id) => ({ ts, ms_played: 60000, master_metadata_track_name: track,
+    master_metadata_album_artist_name: 'A', master_metadata_album_album_name: album, spotify_track_uri: `spotify:track:${id}` });
+  const plays = parsePlays([
+    rec('2020-01-01T00:00:00Z', 't1', 'Debut', 'a'.repeat(22)),
+    ...Array.from({ length: 5 }, (_, i) => rec(`2020-02-0${i + 1}T00:00:00Z`, 't2', 'Big One', 'b'.repeat(22))),
+    ...Array.from({ length: 3 }, (_, i) => rec(`2020-03-0${i + 1}T00:00:00Z`, 't3', 'Middle', 'c'.repeat(22))),
+    rec('2020-04-01T00:00:00Z', 't4', 'Rare', 'd'.repeat(22)),
+  ]);
+  const A = buildArtists(plays).get('A');
+  assert.deepEqual(A.stack.map(al => al.name), ['Debut', 'Big One', 'Middle']);
+  assert.equal(A.stack[1].uri, 'spotify:track:' + 'b'.repeat(22));
+  const old = buildArtists(parsePlays([{ endTime: '2020-01-01 10:00', msPlayed: 60000, trackName: 't', artistName: 'B' }])).get('B');
+  assert.deepEqual(old.stack, []);
+  console.log('album stack ok');
+}

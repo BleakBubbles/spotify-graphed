@@ -52,6 +52,7 @@ async def main():
         await pg.route('https://api.listenbrainz.org/**', pop)
         await pg.route('https://query.wikidata.org/**', wd)
         await pg.route('https://webservice.fanart.tv/**', fa)
+        await pg.route('https://open.spotify.com/oembed**', lambda r: r.fulfill(status=404, json={}, headers={'Access-Control-Allow-Origin':'*'}))  # fixture has no track URIs; never call Spotify
         await pg.route('https://assets.fanart.tv/**', lambda r: r.fulfill(body='<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>', content_type='image/svg+xml'))
         await pg.route('https://commons.wikimedia.org/**', lambda r: r.fulfill(body='<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>', content_type='image/svg+xml'))
         await pg.goto('http://localhost:8766/'); await pg.wait_for_timeout(400)

@@ -3,7 +3,8 @@ import { MetaBrainz, enrichArtists, secondsPerArtist } from './metabrainz.js';
 import { buildGraph } from './graph.js';
 import { layoutGraph } from './layout.js';
 import { renderGraph } from './render.js';
-import { demoData } from './demo.js';
+import { demoData, addDemoCovers } from './demo.js';
+import { fetchCovers } from './covers.js';
 
 const $ = id => document.getElementById(id);
 const els = {
@@ -66,6 +67,7 @@ els.build.addEventListener('click', async () => {
       const left = Math.ceil(((n - i) * secondsPerArtist) / 60);
       status(`Looking up artists ${i}/${n} — ${name}${n - i ? ` (up to ~${left} min left; cached after the first run)` : ''}`);
     });
+    await fetchCovers(artists, (i, n) => status(`Fetching album covers ${i}/${n} (cached after the first run)`));
     const note = enrich.unmatched ? ` · ${enrich.unmatched} not found on MusicBrainz` : '';
     show(artists, enrich, 'Your history', note);
   } catch (err) {
@@ -75,7 +77,9 @@ els.build.addEventListener('click', async () => {
 
 els.demo.addEventListener('click', () => {
   const { records: demo, enrich } = demoData();
-  show(selectArtists(buildArtists(parsePlays(demo))), enrich, 'Demo listener (made-up artists)');
+  const artists = selectArtists(buildArtists(parsePlays(demo)));
+  addDemoCovers(artists);
+  show(artists, enrich, 'Demo listener (made-up artists)');
 });
 els.fit.addEventListener('click', () => view?.fit());
 els.home.addEventListener('click', () => view?.home());

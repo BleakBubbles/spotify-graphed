@@ -1,6 +1,7 @@
 // Synthetic demo: a made-up listener and made-up artists, so the graph can be tried
 // without an export or API key. Produces records in Spotify's extended-export format
-// and a fake enrichment map (what metabrainz.js would return).
+// (with made-up albums, but no track URIs, so nothing is looked up), a fake enrichment
+// map (what metabrainz.js would return), and generated placeholder album covers.
 
 import { norm } from './names.js';
 
@@ -57,17 +58,26 @@ const WORDS = ['Static', 'Harbor', 'Summer', 'Glass', 'Paper', 'Neon', 'Window',
 const END = Date.parse('2026-11-30T00:00:00Z');
 const WEEK = 7 * 86_400_000;
 
+const ALBUM_WORDS = ['Afterglow', 'Low Tide', 'Northern', 'Quiet Hours', 'Second Light', 'Paper Moons', 'Undertow',
+  'Blue Room', 'Late Bloom', 'Distant Shore', 'Small Hours', 'Open Water'];
+
 export function demoData() {
   const rand = rng(42);
+  const albumRand = rng(7); // separate generator, so adding albums didn't change the rest of the demo
   const records = [];
+  const albumOf = new Map(); // "artist|track" -> album
   const push = (t, artist, track, ms) => records.push({
     ts: new Date(t).toISOString(), ms_played: ms,
     master_metadata_track_name: track, master_metadata_album_artist_name: artist,
+    master_metadata_album_album_name: albumOf.get(artist + '|' + track) ?? null,
   });
 
   for (const [name, , tier, start, peak] of ARTISTS) {
     const tracks = Array.from({ length: 6 + Math.floor(rand() * 8) },
       () => `${WORDS[Math.floor(rand() * WORDS.length)]} ${WORDS[Math.floor(rand() * WORDS.length)]}`);
+    // 1-3 albums; earlier tracks on earlier albums
+    const albums = Array.from({ length: 1 + Math.floor(albumRand() * 3) }, () => ALBUM_WORDS[Math.floor(albumRand() * ALBUM_WORDS.length)]);
+    tracks.forEach((tr, i) => albumOf.set(name + '|' + tr, albums[Math.floor(i / tracks.length * albums.length)]));
     let t = Date.parse(start + '-01T00:00:00Z') + rand() * 20 * 86_400_000;
     let week = 0;
     while (t < END) {
@@ -101,4 +111,22 @@ export function demoData() {
     enrich.get(b).similar.set(norm(a), m);
   }
   return { records, enrich };
+}
+
+/** Generated placeholder covers for the demo's made-up albums (deterministic per album). */
+export function addDemoCovers(artists) {
+  for (const a of artists) for (const al of a.stack ?? []) {
+    let h = 0;
+    for (const c of a.name + al.name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const hue = h % 360, shape = h % 3;
+    const art = [
+      `<circle cx='190' cy='110' r='70' fill='hsl(${hue},45%,62%)'/>`,
+      `<rect x='40' y='40' width='220' height='120' rx='8' fill='hsl(${hue},45%,62%)'/>`,
+      `<path d='M0 190 L150 40 L300 190Z' fill='hsl(${hue},45%,62%)'/>`,
+    ][shape];
+    const title = al.name.replace(/[<&'"]/g, '');
+    al.cover = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'>
+      <rect width='300' height='300' fill='hsl(${hue},30%,20%)'/>${art}
+      <text x='24' y='270' fill='#fff' font-family='DM Sans,sans-serif' font-weight='900' font-size='30'>${title}</text></svg>`);
+  }
 }

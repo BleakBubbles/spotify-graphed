@@ -1,4 +1,5 @@
-// Portrait lookup (Wikidata + fanart.tv, direct and via proxy) and the Cloudflare proxy function, with fetch stubbed.
+// Pictures, with fetch stubbed: portrait lookup (Wikidata + fanart.tv, direct and via proxy),
+// the Cloudflare proxy function, and album covers from Spotify oEmbed.
 import assert from 'node:assert/strict';
 import { MetaBrainz } from '../src/metabrainz.js';
 const A = 'a74b1b7f-0000-0000-0000-000000000001', B = '8f6bd1e4-0000-0000-0000-000000000002', C = '10adbe5e-0000-0000-0000-000000000003';
@@ -53,3 +54,28 @@ assert.match(upstream.url, /api_key=secret$/); assert.equal(upstream.init.cf.cac
 [st] = await call('../../etc'); assert.equal(st, 400);
 upstream = null; [st] = await call(C, ''); assert.equal(st, 401); assert.equal(upstream, null, 'no key -> no upstream call');
 console.log('proxy ok');
+
+// --- album covers (Spotify oEmbed)
+const { fetchCovers } = await import('../src/covers.js');
+{
+  const T = id => `spotify:track:${id.repeat(22)}`, asked = [];
+  globalThis.fetch = async url => {
+    const id = decodeURIComponent(String(url)).split('/track/')[1]; asked.push(id[0]);
+    if (id[0] === 'a') return J({ thumbnail_url: 'https://image-cdn-ak.spotifycdn.com/image/abc' });
+    if (id[0] === 'b') return J({ thumbnail_url: 'https://evil.example.com/x.jpg' });
+    if (id[0] === 'c') return J({}, 404);
+    return J({}, 429);
+  };
+  const artists = [{ stack: [{ uri: T('a') }, { uri: T('b') }, { uri: 'spotify:episode:x' }] },
+                   { stack: [{ uri: T('c') }, { uri: T('d') }, { uri: T('e') }] },
+                   { stack: [{ uri: T('f'), cover: 'data:already' }] }];
+  await fetchCovers(artists);
+  const [[a, b, ep], [c, d, e], [f]] = artists.map(x => x.stack);
+  assert.equal(a.cover, 'https://image-cdn-ak.spotifycdn.com/image/abc');
+  assert.equal(b.cover, null, 'non-Spotify image host rejected');
+  assert.equal(c.cover, null, '404 = no cover');
+  assert.equal(d.cover, undefined); assert.equal(e.cover, undefined, '429 stops, nothing more set');
+  assert.equal(f.cover, 'data:already');
+  assert.deepEqual(asked, ['a', 'b', 'c', 'd'], 'no call for non-track URIs, existing covers, or after a 429');
+  console.log('covers ok');
+}
