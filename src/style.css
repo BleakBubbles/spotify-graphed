@@ -1,9 +1,8 @@
-:root{--bg:#000;--panel:#121212;--card:#1f1f1f;--line:#2a2a2a;--ink:#fff;--muted:#a7a7a7;--accent:#1ed760;--pink:#f573a0;--blue:#4d9bf5;--err:#ff6437}
+:root{--bg:#000;--panel:#121212;--card:#1f1f1f;--line:#2a2a2a;--ink:#fff;--muted:#a7a7a7;--accent:#1ed760;--err:#ff6437}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "DM Sans",system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr}
-header{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:end;padding:16px 22px;background:var(--panel);position:relative}
-header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--accent),var(--blue),var(--pink),#ff6437,#cdf564)}
+header{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:end;padding:16px 22px;background:var(--panel);border-bottom:1px solid var(--line)}
 h1{font-size:28px;margin:0 10px 0 0;font-weight:900;letter-spacing:-.04em;line-height:1}
 label{display:grid;gap:4px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 input[type=text],select{background:var(--card);color:var(--ink);border:1px solid transparent;border-radius:500px;padding:8px 14px;font:inherit;font-size:14px;text-transform:none;letter-spacing:0;width:220px}
@@ -49,8 +48,7 @@ main{position:relative;overflow:hidden}
 #tip .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 #tip .tags i{font-style:normal;background:#333;border-radius:500px;padding:1px 9px;color:var(--ink)}
 #tip .hint{margin-top:6px;color:var(--muted);font-size:11.5px}
-#empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--muted);padding:24px;overflow:hidden;
-  background:radial-gradient(circle at 12% 20%,#1ed76055 0,transparent 32%),radial-gradient(circle at 88% 30%,#f573a055 0,transparent 30%),radial-gradient(circle at 70% 90%,#4d9bf555 0,transparent 34%),var(--bg)}
+#empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--muted);padding:24px;background:var(--bg)}
 #empty[hidden]{display:none}
 #empty h2{color:var(--ink);font-size:clamp(40px,8vw,88px);font-weight:900;line-height:.95;margin:0 0 20px;letter-spacing:-.05em}
 #empty p{max-width:520px;margin:0 auto 8px;font-size:16px;color:#d0d0d0}
