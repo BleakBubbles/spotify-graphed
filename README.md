@@ -60,6 +60,7 @@ The similar-artist score is ListenBrainz's session-based score, scaled so each a
 - **Slider:** hides links below the confidence threshold. It never moves artists.
 - **Artists:** squircle portraits (photos from Wikimedia Commons via Wikidata, initials when there's none). The view opens close up at your first artist; **Show everything** zooms out to the whole graph.
 - **Links:** one neutral grey, routed at right angles with rounded corners. Thickness and opacity are set from the absolute weight on a gentle curve (`w^0.6`), with an opacity floor of 0.15 and a minimum width of 0.8 px.
+- **Genre lanes:** one per top genre, ordered top to bottom by when you first heard that genre. Smaller genres share "other", and artists with no tags go in "untagged" at the bottom.
 - **Layout:** only high-confidence links (≥ 0.35, top 3 incoming per artist, same lane) act as springs. Cross-genre links are drawn but don't pull artists out of their lanes.
 - **Hover an artist:** its links go to full opacity and everything else dims.
 - **Click an artist:** expands its top 20 songs as dots at each song's first play. The ringed dot is the first song.

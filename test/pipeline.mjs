@@ -1,6 +1,6 @@
 import { demoData } from '../src/demo.js';
 import { parsePlays, buildArtists, selectArtists } from '../src/parse.js';
-import { buildGraph } from '../src/graph.js';
+import { buildGraph, PARAMS } from '../src/graph.js';
 import { layoutGraph } from '../src/layout.js';
 const { records, enrich } = demoData();
 const plays = parsePlays(records);
@@ -29,3 +29,19 @@ const stacked = route({ x: 0, y: 0 }, { x: 10, y: 400 }, 60);
 assert.match(stacked, /^M0,94/); assert.match(stacked, /L10,340$/);
 assert.ok(!/NaN/.test(route({ x: 0, y: 0 }, { x: 400, y: 0 }, 60)), 'straight edge has no NaN');
 console.log('routing ok');
+
+// genre lanes: top to bottom in order of discovery, then "other", then "untagged"
+{
+  const { records, enrich } = demoData();
+  const g3 = buildGraph(selectArtists(buildArtists(parsePlays(records))), enrich);
+  const firstOf = l => Math.min(...g3.nodes.filter(n => n.lane === l).map(n => n.first));
+  const real = g3.lanes.filter(l => l !== 'other' && l !== 'untagged');
+  assert.ok(real.every((l, i) => i === 0 || firstOf(l) >= firstOf(real[i - 1])), 'lanes in discovery order');
+  // tiny case: the earliest artist is untagged and there are more genres than lanes
+  const a = (name, first) => ({ name, first, plays: 10, playTimes: [first], tracks: new Map() });
+  const e = tags => ({ key: tags[0], listeners: 0, tags, similar: new Map() });
+  const small = buildGraph([a('U', 1), a('X', 2), a('Y', 3), a('Z', 4)],
+    new Map([['X', e(['jazz'])], ['Y', e(['rock'])], ['Z', e(['folk'])]]), { ...PARAMS, GENRE_LANES: 2 });
+  assert.deepEqual(small.lanes, ['jazz', 'rock', 'other', 'untagged']);
+  console.log('lane order ok:', g3.lanes.join(' > '));
+}

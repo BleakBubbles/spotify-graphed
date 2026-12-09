@@ -14,7 +14,7 @@ export const PARAMS = {
   RECENCY_DAYS: 180,     // a 6-month gap cuts recency to ~37%
   MIN_SIMILARITY: 0.02,  // below this, no edge at all
   TAGS_COMPARED: 5,
-  GENRE_LANES: 8,        // most common primary tags get their own lane/colour
+  GENRE_LANES: 8,        // most common primary tags get their own lane
 };
 
 const DAY = 86_400_000;
@@ -73,12 +73,16 @@ export function buildGraph(artists, enrich, P = PARAMS) {
     }
   }
 
-  // Genre lanes: the most common primary tags each get a lane; the rest share "other"
+  // Genre lanes: the most common primary tags each get a lane; the rest share "other".
+  // Artists with no tags keep their own "untagged" lane and don't use up one of the slots.
   const counts = new Map();
   for (const n of nodes) counts.set(n.genre, (counts.get(n.genre) ?? 0) + 1);
-  const lanes = [...counts].sort((a, b) => b[1] - a[1]).slice(0, P.GENRE_LANES).map(([g]) => g);
-  for (const n of nodes) n.lane = lanes.includes(n.genre) ? n.genre : 'other';
-  if (nodes.some(n => n.lane === 'other')) lanes.push('other');
+  const top = new Set([...counts].filter(([g]) => g !== 'untagged')
+    .sort((a, b) => b[1] - a[1]).slice(0, P.GENRE_LANES).map(([g]) => g));
+  for (const n of nodes) n.lane = top.has(n.genre) || n.genre === 'untagged' ? n.genre : 'other';
+  // top to bottom in order of discovery (nodes are sorted by first listen); then "other", then "untagged"
+  const lanes = [...new Set(nodes.map(n => n.lane))].filter(g => g !== 'other' && g !== 'untagged');
+  for (const g of ['other', 'untagged']) if (nodes.some(n => n.lane === g)) lanes.push(g);
 
   return { nodes, edges, lanes };
 }
