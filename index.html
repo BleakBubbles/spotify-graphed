@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spotify Graphed</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,900&display=swap">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<header>
+  <h1>Spotify Graphed</h1>
+  <label>Spotify export
+    <span id="drop"><input id="files" type="file" accept=".json" multiple><span>Choose or drop .json files</span><span id="file-note"></span></span>
+  </label>
+  <label for="top-n">Artists
+    <select id="top-n"><option>75</option><option selected>150</option><option>250</option></select>
+  </label>
+  <button id="build" class="primary" disabled>Build graph</button>
+  <button id="demo">Try demo</button>
+  <div class="slider">
+    <label for="threshold" style="display:inline">Min confidence</label>
+    <input id="threshold" type="range" min="0" max="1" step="0.01" value="0.25">
+    <span id="threshold-val"></span><span id="edge-count"></span>
+  </div>
+  <div id="status" role="status"></div>
+</header>
+<main>
+  <svg id="graph"></svg>
+  <div id="tip" hidden></div>
+  <div id="empty">
+    <h2>How did you <br>get here?</h2>
+    <p>Load your Spotify extended streaming history to map how each artist built on the ones before. Genres and similarity come from MusicBrainz and ListenBrainz — no account or key needed.</p>
+    <p>Or hit <b>Try demo</b> for a made-up listener.</p>
+  </div>
+  <div id="view-btns"><button id="home">Back to start</button><button id="fit">Show everything</button></div>
+</main>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

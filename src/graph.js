@@ -1,0 +1,84 @@
+// Builds the discovery DAG: nodes are artists, edges point from an earlier artist A
+// to a later artist B, weighted by our confidence that A laid the groundwork for B.
+//
+// weight = similarity^0.7 * sqrt(groundwork) * sqrt(recency)      (all terms in 0..1)
+//   similarity  = 0.75 * similar-artist score + 0.25 * tag (genre) overlap
+//   groundwork  = 1 - exp(-playsOfABeforeB / GROUNDWORK_SCALE)
+//   recency     = exp(-daysSinceLastAPlayBeforeB / RECENCY_DAYS)
+// Edges always go forward in time, so the graph is acyclic by construction.
+
+
+export const PARAMS = {
+  ARTIST_SIM_SHARE: 0.75,
+  GROUNDWORK_SCALE: 20,  // ~20 plays of A before B ≈ 63% groundwork
+  RECENCY_DAYS: 180,     // a 6-month gap cuts recency to ~37%
+  MIN_SIMILARITY: 0.02,  // below this, no edge at all
+  TAGS_COMPARED: 5,
+  GENRE_LANES: 8,        // most common primary tags get their own lane/colour
+};
+
+const DAY = 86_400_000;
+
+function jaccard(a, b) {
+  if (!a.length || !b.length) return 0;
+  const sa = new Set(a), inter = b.filter(x => sa.has(x)).length;
+  return inter / (sa.size + b.length - inter);
+}
+
+/** Number of values in sorted array strictly less than x. */
+function countBefore(sorted, x) {
+  let lo = 0, hi = sorted.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] < x) lo = m + 1; else hi = m; }
+  return lo;
+}
+
+export function similarity(ea, eb, P = PARAMS) {
+  // each source's similar list is keyed the same way as its artists (MBID, or normalized name)
+  const artist = Math.max(ea.similar.get(eb.key) ?? 0, eb.similar.get(ea.key) ?? 0);
+  const tags = jaccard(ea.tags.slice(0, P.TAGS_COMPARED), eb.tags.slice(0, P.TAGS_COMPARED));
+  return { artist, tags, value: P.ARTIST_SIM_SHARE * artist + (1 - P.ARTIST_SIM_SHARE) * tags };
+}
+
+/**
+ * artists: selected artist stats from parse.js
+ * enrich:  Map(name -> { key, listeners, tags, image?, similar: Map(key -> 0..1) })
+ */
+export function buildGraph(artists, enrich, P = PARAMS) {
+  const nodes = artists
+    .map(a => {
+      const e = enrich.get(a.name) ?? { key: null, listeners: 0, tags: [], similar: new Map() };
+      return { id: a.name, ...a, listeners: e.listeners, tags: e.tags, image: e.image ?? null, genre: e.tags[0] ?? 'untagged', e };
+    })
+    .sort((a, b) => a.first - b.first);
+
+  const edges = [];
+  for (let j = 0; j < nodes.length; j++) {
+    const B = nodes[j];
+    for (let i = 0; i < j; i++) {
+      const A = nodes[i];
+      if (A.first >= B.first) continue;
+      const sim = similarity(A.e, B.e, P);
+      if (sim.value < P.MIN_SIMILARITY) continue;
+      const before = countBefore(A.times, B.first);
+      if (!before) continue;
+      const gapDays = (B.first - A.times[before - 1]) / DAY;
+      const groundwork = 1 - Math.exp(-before / P.GROUNDWORK_SCALE);
+      const recency = Math.exp(-gapDays / P.RECENCY_DAYS);
+      const weight = sim.value ** 0.7 * Math.sqrt(groundwork) * Math.sqrt(recency);
+      edges.push({
+        source: A.id, target: B.id, weight,
+        similarity: sim.value, artistMatch: sim.artist, tagOverlap: sim.tags,
+        groundwork, recency, playsBefore: before, gapDays,
+      });
+    }
+  }
+
+  // Genre lanes: the most common primary tags each get a lane; the rest share "other"
+  const counts = new Map();
+  for (const n of nodes) counts.set(n.genre, (counts.get(n.genre) ?? 0) + 1);
+  const lanes = [...counts].sort((a, b) => b[1] - a[1]).slice(0, P.GENRE_LANES).map(([g]) => g);
+  for (const n of nodes) n.lane = lanes.includes(n.genre) ? n.genre : 'other';
+  if (nodes.some(n => n.lane === 'other')) lanes.push('other');
+
+  return { nodes, edges, lanes };
+}

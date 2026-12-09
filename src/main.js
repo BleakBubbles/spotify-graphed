@@ -1,0 +1,83 @@
+import { parsePlays, buildArtists, selectArtists } from './parse.js';
+import { MetaBrainz, enrichArtists, secondsPerArtist } from './metabrainz.js';
+import { buildGraph } from './graph.js';
+import { layoutGraph } from './layout.js';
+import { renderGraph } from './render.js';
+import { demoData } from './demo.js';
+
+const $ = id => document.getElementById(id);
+const els = {
+  files: $('files'), drop: $('drop'), fileNote: $('file-note'), topN: $('top-n'),
+  build: $('build'), demo: $('demo'), status: $('status'), slider: $('threshold'), tval: $('threshold-val'),
+  ecount: $('edge-count'), svg: $('graph'), tip: $('tip'), empty: $('empty'), fit: $('fit'), home: $('home'),
+};
+
+let records = [];
+let view = null;
+
+
+const status = (msg, kind = '') => { els.status.textContent = msg; els.status.dataset.kind = kind; };
+
+async function readFiles(fileList) {
+  const files = [...fileList].filter(f => f.name.endsWith('.json'));
+  records = [];
+  for (const f of files) {
+    try {
+      const data = JSON.parse(await f.text());
+      if (Array.isArray(data)) records.push(...data);
+    } catch { status(`Couldn't read ${f.name}`, 'error'); }
+  }
+  els.fileNote.textContent = files.length
+    ? `${files.length} file${files.length > 1 ? 's' : ''}, ${records.length.toLocaleString()} rows`
+    : 'No .json files found — unzip the export first';
+  updateBuildState();
+}
+const updateBuildState = () => { els.build.disabled = !records.length; };
+
+els.files.addEventListener('change', () => readFiles(els.files.files));
+for (const ev of ['dragover', 'dragenter']) els.drop.addEventListener(ev, e => { e.preventDefault(); els.drop.classList.add('over'); });
+for (const ev of ['dragleave', 'drop']) els.drop.addEventListener(ev, () => els.drop.classList.remove('over'));
+els.drop.addEventListener('drop', e => { e.preventDefault(); readFiles(e.dataTransfer.files); });
+
+function show(artists, enrich, label, note = '') {
+  const graph = buildGraph(artists, enrich);
+  const layout = layoutGraph(graph);
+  view?.destroy();
+  els.empty.hidden = true;
+  view = renderGraph(els.svg, els.tip, graph, layout);
+  const c = view.setThreshold(+els.slider.value);
+  els.ecount.textContent = `${c} of ${graph.edges.length} links`;
+  els.slider.oninput = () => {
+    els.tval.textContent = (+els.slider.value).toFixed(2);
+    els.ecount.textContent = `${view.setThreshold(+els.slider.value)} of ${graph.edges.length} links`;
+  };
+  status(`${label}: ${graph.nodes.length} artists, ${graph.edges.length} candidate links${note}`, 'ok');
+}
+
+els.build.addEventListener('click', async () => {
+  els.build.disabled = true;
+  try {
+    const plays = parsePlays(records);
+    if (!plays.length) throw new Error('No music plays of 30 s or longer found in those files');
+    const artists = selectArtists(buildArtists(plays), { topN: +els.topN.value });
+    // fanart.tv portraits: a key from .env.local in dev, else the Cloudflare proxy in production builds
+    const client = new MetaBrainz({ fanartKey: import.meta.env.VITE_FANART_KEY, fanartProxy: import.meta.env.PROD ? '/api/fanart/' : '' });
+    const enrich = await enrichArtists(client, artists, (i, n, name) => {
+      const left = Math.ceil(((n - i) * secondsPerArtist) / 60);
+      status(`Looking up artists ${i}/${n} — ${name}${n - i ? ` (up to ~${left} min left; cached after the first run)` : ''}`);
+    });
+    const note = enrich.unmatched ? ` · ${enrich.unmatched} not found on MusicBrainz` : '';
+    show(artists, enrich, 'Your history', note);
+  } catch (err) {
+    status(err.message || String(err), 'error');
+  } finally { updateBuildState(); }
+});
+
+els.demo.addEventListener('click', () => {
+  const { records: demo, enrich } = demoData();
+  show(selectArtists(buildArtists(parsePlays(demo))), enrich, 'Demo listener (made-up artists)');
+});
+els.fit.addEventListener('click', () => view?.fit());
+els.home.addEventListener('click', () => view?.home());
+els.tval.textContent = (+els.slider.value).toFixed(2);
+updateBuildState();

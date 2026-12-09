@@ -1,0 +1,74 @@
+# Spotify Graphed
+
+Maps how a listener's music taste developed: each artist is placed at their first listen, in a genre lane, and links point from earlier artists to later ones that built on them.
+
+## Run it
+
+```bash
+npm install
+npm run dev          # Vite dev server on http://localhost:5173
+npm run build        # production build in dist/
+```
+
+It's vanilla JS ES modules bundled by Vite, with D3 from npm.
+
+Click **Try demo** for a made-up listener with made-up artists.
+
+### Your own data
+
+1. **Spotify export:** Spotify account → Privacy settings → request **Extended streaming history**. It can take a few weeks to arrive. Unzip it and select every `Streaming_History_Audio_*.json` file. The shorter "Account data" export (`StreamingHistory_music_*.json`) also works but only covers a year.
+2. Optional, for more artist portraits: get a free personal key at fanart.tv, copy `.env.example` to `.env.local` and set `VITE_FANART_KEY`. Without it, portraits come from Wikidata only.
+3. Click **Build graph**. No account is needed. MusicBrainz allows 1 request per second, so the first run takes about 1.4 s per artist (around 3.5 minutes for 150). Responses are cached in localStorage, so rebuilds are instant.
+
+## Deploying (Cloudflare Pages)
+
+Build command `npm run build`, output folder `dist`. The `functions/` folder deploys with it: `functions/api/fanart/[mbid].js` is a small proxy that calls fanart.tv with a key kept on Cloudflare, so portraits from fanart.tv work without the key ever reaching the browser.
+
+1. In the Pages project settings, add a **secret** named `FANART_KEY` with your fanart.tv key (a project key for a public site). Don't use a `VITE_` variable here: those are built into the public JavaScript.
+2. Deploy. Without the secret, the site still works, with Wikidata portraits only.
+
+To try the function locally: `npm run build`, then `npx wrangler pages dev dist` with the key in a `.dev.vars` file (`FANART_KEY=...`).
+
+## How it works
+
+| File | Job |
+|---|---|
+| `src/parse.js` | Reads both export formats, drops plays under 30 s (skips), builds per-artist stats: first listen, first song, all play times, per-song stats |
+| `src/metabrainz.js` | Data source (no key needed): MusicBrainz search for MBID and genre tags, ListenBrainz Labs similar artists, ListenBrainz popularity for listener counts, Wikidata for artist portraits (Wikimedia Commons photos), then fanart.tv for the rest if you set a key. Rate-limited and cached |
+| `src/lastfm.js` | Drop-in alternative source, not used. Needs a key from a Last.fm Pro account since Dec 1, 2026. Swap the import in `main.js` to use it |
+| `src/names.js` | Name normalization and junk-tag list |
+| `src/graph.js` | Builds links and their weights. All tunables are in `PARAMS` |
+| `src/layout.js` | One-time layout: x = first listen, y = force simulation (genre lanes and strong same-genre links). Tunables in `LAYOUT` |
+| `src/render.js` | SVG drawing: endless grid, portraits, orthogonal links, zoom, slider, hover, song expansion. Tunables in `STYLE` |
+| `src/demo.js` | Synthetic listener and fake enrichment data |
+
+### Link weight (confidence)
+
+For every pair where A was first heard before B:
+
+```
+similarity = 0.75 × similar-artist score + 0.25 × tag overlap (Jaccard of top 5 tags)
+groundwork = 1 − e^(−playsOfABeforeB / 20)
+recency    = e^(−daysSinceLastAPlayBeforeB / 180)
+weight     = similarity^0.7 × √groundwork × √recency
+```
+
+The similar-artist score is ListenBrainz's session-based score, scaled so each artist's most similar artist = 1. The higher of the two directions is used. Links only point forward in time, so the graph is acyclic by construction. All the terms for a link show when you hover over it.
+
+### Display rules
+
+- **Slider:** hides links below the confidence threshold. It never moves artists.
+- **Artists:** squircle portraits (photos from Wikimedia Commons via Wikidata, initials when there's none). The view opens close up at your first artist; **Show everything** zooms out to the whole graph.
+- **Links:** one neutral grey, routed at right angles with rounded corners. Thickness and opacity are set from the absolute weight on a gentle curve (`w^0.6`), with an opacity floor of 0.15 and a minimum width of 0.8 px.
+- **Layout:** only high-confidence links (≥ 0.35, top 3 incoming per artist, same lane) act as springs. Cross-genre links are drawn but don't pull artists out of their lanes.
+- **Hover an artist:** its links go to full opacity and everything else dims.
+- **Click an artist:** expands its top 20 songs as dots at each song's first play. The ringed dot is the first song.
+
+## Not done yet
+
+- Song-level similarity in the weight. Right now similarity is artist-level plus genre tags.
+- ListenBrainz's similarity data is still partial and likely thinnest for niche artists. If coverage of your history is poor, Last.fm (paid) is the fallback.
+- A better "gateway song". For now it's the first song played for at least 30 s.
+- A separate style for cross-genre bridges. The similarity parts are already stored on each link (`artistMatch`, `tagOverlap`).
+- Spotify names are matched to MusicBrainz by search (score ≥ 90, exact normalized name preferred). Unmatched artists still appear, but get no tags or links. The status line says how many.
+- Not yet run against the live MusicBrainz and ListenBrainz APIs. It was tested with mocked responses in the documented formats, and with the demo.

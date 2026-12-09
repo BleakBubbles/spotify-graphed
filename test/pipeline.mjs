@@ -1,0 +1,31 @@
+import { demoData } from '../src/demo.js';
+import { parsePlays, buildArtists, selectArtists } from '../src/parse.js';
+import { buildGraph } from '../src/graph.js';
+import { layoutGraph } from '../src/layout.js';
+const { records, enrich } = demoData();
+const plays = parsePlays(records);
+console.log('records', records.length, 'plays', plays.length);
+const arts = buildArtists(plays);
+console.log('Velvet Static first', new Date(arts.get('Velvet Static').first).toISOString().slice(0,10), arts.get('Velvet Static').firstTrack);
+const sel = selectArtists(arts);
+const g = buildGraph(sel, enrich);
+console.log('nodes', g.nodes.length, 'edges', g.edges.length, 'lanes', g.lanes);
+const ws = g.edges.map(e=>e.weight).sort((a,b)=>a-b);
+const q = p => ws[Math.floor(p*(ws.length-1))].toFixed(3);
+console.log('weight quantiles', q(0), q(.25), q(.5), q(.75), q(.9), q(1));
+console.log('>=0.35:', ws.filter(w=>w>=0.35).length, '>=0.25:', ws.filter(w=>w>=0.25).length);
+for (const e of g.edges.sort((a,b)=>b.weight-a.weight).slice(0,8)) console.log(e.source,'->',e.target,e.weight.toFixed(2), e.similarity.toFixed(2), e.groundwork.toFixed(2), e.recency.toFixed(2));
+const bridges = g.edges.filter(e => g.nodes.find(n=>n.id===e.source).genre !== g.nodes.find(n=>n.id===e.target).genre);
+console.log('cross-genre', bridges.slice(0,6).map(e=>`${e.source}->${e.target} ${e.weight.toFixed(2)}`));
+const L = layoutGraph(g);
+console.log('layout', L.width, L.height, 'springs', L.springCount, g.nodes.slice(0,3).map(n=>[n.id, n.x|0, n.y|0]));
+
+// edge routing: side-by-side artists connect right edge -> left edge; stacked ones top/bottom; no NaN
+import { route } from '../src/render.js';
+import assert from 'node:assert/strict';
+const side = route({ x: 0, y: 0 }, { x: 400, y: 300 }, 60);
+assert.match(side, /^M60,0/); assert.match(side, /L340,300$/);
+const stacked = route({ x: 0, y: 0 }, { x: 10, y: 400 }, 60);
+assert.match(stacked, /^M0,94/); assert.match(stacked, /L10,340$/);
+assert.ok(!/NaN/.test(route({ x: 0, y: 0 }, { x: 400, y: 0 }, 60)), 'straight edge has no NaN');
+console.log('routing ok');

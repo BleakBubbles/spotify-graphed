@@ -1,0 +1,21 @@
+{
+  "name": "spotify-graphed",
+  "version": "1.0.0",
+  "description": "Music discovery journey graph from a Spotify streaming history export + MusicBrainz/ListenBrainz",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --port 5173",
+    "check": "node test/pipeline.mjs && node --no-warnings test/portraits.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "d3": "^7.9.0"
+  },
+  "type": "module",
+  "devDependencies": {
+    "vite": "^8.4.2"
+  }
+}
