@@ -50,6 +50,14 @@ console.log('routing ok');
   console.log('lane order ok:', g3.lanes.join(' > '));
 }
 
+// rarity: fixed ListenBrainz listener counts; unknown counts get no tier
+{
+  const { rarity } = await import('../src/graph.js');
+  assert.deepEqual([299, 300, 1_999, 9_999, 49_999, 50_000, 0, undefined].map(n => rarity(n)),
+    ['legendary', 'epic', 'epic', 'rare', 'uncommon', 'common', null, null]);
+  console.log('rarity ok');
+}
+
 // stack and song flyout
 import { flyoutSongs, stackAlbums, STYLE } from '../src/render.js';
 // the way-in song's album on top, then the albums of the songs behind it; account-data export gets no albums

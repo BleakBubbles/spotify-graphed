@@ -15,7 +15,14 @@ export const PARAMS = {
   MIN_SIMILARITY: 0.02,  // below this, no edge at all
   TAGS_COMPARED: 5,
   GENRE_LANES: 8,        // most common primary tags get their own lane
+  // Rarity by ListenBrainz listener count (total_user_count): fewer listeners, rarer. Fixed counts, so tiers
+  // mean the same for everyone. Scale checked Dec 2026: Radiohead ~461k, The Beatles ~422k, Taylor Swift ~192k.
+  // shortcut: first guesses; tune on real data. Last.fm's counts are ~10x bigger, so lastfm.js would need its own.
+  RARITY: [['legendary', 300], ['epic', 2_000], ['rare', 10_000], ['uncommon', 50_000]], // [tier, fewer than this many]
 };
+
+/** Rarity tier for a listener count; null when the count is unknown (artist not found, or no data). */
+export const rarity = (listeners, P = PARAMS) => (listeners ? P.RARITY.find(([, max]) => listeners < max)?.[0] ?? 'common' : null);
 
 const DAY = 86_400_000;
 
@@ -47,7 +54,7 @@ export function buildGraph(artists, enrich, P = PARAMS) {
   const nodes = artists
     .map(a => {
       const e = enrich.get(a.name) ?? { key: null, listeners: 0, tags: [], similar: new Map() };
-      return { id: a.name, ...a, listeners: e.listeners, tags: e.tags, image: e.image ?? null, genre: e.tags[0] ?? 'untagged', e };
+      return { id: a.name, ...a, listeners: e.listeners, rarity: rarity(e.listeners, P), tags: e.tags, image: e.image ?? null, genre: e.tags[0] ?? 'untagged', e };
     })
     .sort((a, b) => a.first - b.first);
 

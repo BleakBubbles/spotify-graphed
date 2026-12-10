@@ -97,10 +97,10 @@ export function demoData() {
   push(Date.parse('2019-05-02T12:00:00Z'), 'Ellis Fane', 'Ember Tide', 4_000);
 
   // Fake enrichment
-  const listeners = [2_400_000, 600_000, 120_000, 18_000];
+  const listeners = [150_000, 25_000, 4_000, 400]; // ListenBrainz-scale user counts, by popularity tier
   const enrich = new Map();
   for (const [name, tags, tier] of ARTISTS) {
-    enrich.set(name, { key: norm(name), listeners: Math.round(listeners[tier] * (0.6 + rand() * 0.8)), tags, similar: new Map() });
+    enrich.set(name, { key: norm(name), listeners: Math.round(listeners[tier] * (0.3 + rand() * 1.4)), tags, similar: new Map() });
   }
   for (const [a, ta, ia] of ARTISTS) for (const [b, tb, ib] of ARTISTS) {
     if (a === b || ta[0] !== tb[0]) continue;

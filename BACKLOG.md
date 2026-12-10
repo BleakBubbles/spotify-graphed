@@ -7,13 +7,10 @@ The technical next steps in `CLAUDE.md` (real data, tuning, song similarity) are
 ## Graph view
 
 - ~~**Show which way links point.**~~ Done 2026-12-09: a dot where each link leaves the earlier artist and a plain arrowhead where it enters the later one.
-- **Artists with no links above the threshold.** "Should be shown (option?)"
-  - Today every artist is always drawn, linked or not; the slider only hides links (decision 1).
-  - Open question: does this mean an option to *hide* unlinked artists, or a way to *mark* them (e.g. "no links at this threshold")?
-- **Rarity tiers by how niche an artist is**, shown with colour, flare, etc.
-  - Data exists: ListenBrainz listener counts per artist (`listeners`, shown in the tooltip).
-  - Touches decision 12 (few colours; all text white or grey). Rarity would be a deliberate exception and needs its own rules.
-  - Open question: tiers by fixed listener counts, or relative to the user's own artists?
+- **Artists with no links above the threshold.** Decided: make them **hideable** (an option to hide artists with no visible links at the current threshold).
+  - Today every artist is always drawn, linked or not; the slider only hides links (decision 1). Hiding must not move the others.
+- ~~**Rarity tiers by how niche an artist is.**~~ Done 2026-12-09: fixed ListenBrainz listener counts, shown as increasingly ornate frames (decision 14 in `CLAUDE.md`). Thresholds still need tuning on real data.
+- **More ornate rarity frames, later.** The current frames are gradients and simple shapes, a first pass. Later: more intricate shapes, textures and realistic lighting.
 
 ## Journey (shareable "Wrapped"-style story)
 

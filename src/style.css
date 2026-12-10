@@ -47,6 +47,13 @@ main{position:relative;overflow:hidden}
 .node .name{fill:var(--ink);font-size:16px;font-weight:700;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:5px}
 /* the one way the background is muted, for hover and for an open artist alike */
 .node.muted{opacity:.18}
+/* rarity frames (STYLE.FRAMES): each tier adds detail, not just colour */
+.frame .metal{stroke:#00000080;stroke-width:1px}
+.frame .bevel{fill:none;stroke:#ffffffb0;stroke-width:1px}
+.frame .stud{stroke:#00000099;stroke-width:1px}
+.frame .filigree{fill:none;stroke:#fff1bf;stroke-width:2px;stroke-linecap:round;filter:drop-shadow(0 1px 1px #000a)}
+.frame .filigree-dot{fill:#fff1bf}
+.frame.legendary{filter:drop-shadow(0 0 6px #f2bd40aa)}
 /* song rows */
 .tile{cursor:help}
 .tile .card{filter:drop-shadow(0 8px 12px rgba(0,0,0,.55))}

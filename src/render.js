@@ -21,6 +21,16 @@ export const STYLE = {
   SONGS_SHOWN: 5,      // cards in an opened artist's song column; with more songs than that, the last is "+N more"
   SONG_STEP: 180,      // card centre to card centre along the flyout path: a card (LAYOUT.PORTRAIT), its name and date, and a gap
   GAP_DAYS: 90,        // a longer gap between two songs' first plays gets a "7 mo later" note
+  // Rarity frames (graph.js decides the tier), inset on the artist card so nothing else moves. Each tier
+  // adds to the last, so rarity reads from more than colour: w = frame width (world px), metal = light,
+  // base, dark; bevel = bright inner edge; studs = gems at the corners (not mid-edge: links arrive and leave there);
+  // filigree = ornaments in the inner corners; shine = a highlight sweeping round it; glow = a halo.
+  FRAMES: {
+    uncommon:  { w: 4, metal: ['#f2f4f6', '#aab2bb', '#5f6872'] },
+    rare:      { w: 6, metal: ['#dcefff', '#4d8fe3', '#1b4892'], bevel: true },
+    epic:      { w: 7, metal: ['#f1e3ff', '#a467f2', '#4f2194'], bevel: true, studs: true },
+    legendary: { w: 9, metal: ['#fff5cc', '#f2bd40', '#93620f'], bevel: true, studs: true, filigree: true, shine: true, glow: true },
+  },
 };
 
 const fmtDate = d3.utcFormat('%b %-d, %Y');
@@ -105,6 +115,18 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   // --- endless grid: a pattern on a full-screen rect, moved with the zoom; lines on multiples of G
   const defs = svg.append('defs');
   // the shadow a cover casts onto the one behind it: dark at the cover's edge, fading out
+  // rarity frames: a brushed-metal gradient per tier (light-base-light-base-dark, so it catches the light
+  // twice across the card), and one shared highlight band that sweeps round legendary frames
+  for (const [tier, { metal: [hi, base, lo] }] of Object.entries(STYLE.FRAMES)) {
+    const g = defs.append('linearGradient').attr('id', `metal-${tier}`).attr('x1', 0).attr('y1', 0).attr('x2', 1).attr('y2', 1);
+    [[0, hi], [0.3, base], [0.5, hi], [0.7, base], [1, lo]].forEach(([o, c]) => g.append('stop').attr('offset', o).attr('stop-color', c));
+  }
+  const shine = defs.append('linearGradient').attr('id', 'shine').attr('x1', 0).attr('y1', 0).attr('x2', 1).attr('y2', 1);
+  [[0.4, 0], [0.5, 0.85], [0.6, 0]].forEach(([o, a]) => shine.append('stop').attr('offset', o).attr('stop-color', '#fff').attr('stop-opacity', a));
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) // sweep across, then rest a moment
+    shine.append('animateTransform').attr('attributeName', 'gradientTransform').attr('type', 'translate')
+      .attr('values', '-1 -1; 1 1; 1 1').attr('keyTimes', '0; 0.45; 1').attr('dur', '3.5s').attr('repeatCount', 'indefinite');
+  else shine.attr('gradientTransform', 'translate(1 1)'); // parked off the frame
   const cast = defs.append('linearGradient').attr('id', 'cast-shadow').attr('x1', 0).attr('y1', 1).attr('x2', 0).attr('y2', 0);
   cast.append('stop').attr('offset', 0).attr('stop-color', '#000').attr('stop-opacity', 0.6);
   cast.append('stop').attr('offset', 1).attr('stop-color', '#000').attr('stop-opacity', 0);
@@ -151,6 +173,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     <div class="row"><span>First song</span><span>${esc(n.firstTrack)}${wayInAlbum(n) ? ` <small>(${esc(wayInAlbum(n).name)})</small>` : ''}</span></div>
     <div class="row"><span>Your plays</span><span>${n.plays.toLocaleString()}</span></div>
     <div class="row"><span>ListenBrainz listeners</span><span>${n.listeners ? n.listeners.toLocaleString() : '—'}</span></div>
+    ${n.rarity ? `<div class="row"><span>Rarity</span><span>${n.rarity[0].toUpperCase() + n.rarity.slice(1)}</span></div>` : ''}
     <div class="tags">${n.tags.slice(0, 5).map(t => `<i>${esc(t)}</i>`).join('')}</div>
     <div class="hint">Click to show songs${credit(n) ? ` · ${credit(n)}` : ''}</div>`;
 
@@ -212,6 +235,28 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   nodeSel.append('rect').attr('class', 'hit').attr('x', -R).attr('width', P)
     .attr('y', n => -R - fanned(n)).attr('height', n => P + fanned(n) + 32);
   const shape = `M${-R},${-R}h${P}v${P}h${-P}Z`; // square cover; images crop to their own box (slice)
+  // a rarity frame, inset on a card (see STYLE.FRAMES)
+  function addFrame(card, tier) {
+    const T = STYLE.FRAMES[tier], w = T.w, q = R - w, m = R - w / 2; // inner edge, frame centre line
+    const band = `${shape}M${-q},${-q}v${2 * q}h${2 * q}v${-2 * q}Z`; // the frame: card square minus its inside
+    const f = card.append('g').attr('class', `frame ${tier}`);
+    f.append('path').attr('class', 'metal').attr('d', band).attr('fill-rule', 'evenodd').attr('fill', `url(#metal-${tier})`);
+    if (T.bevel) f.append('path').attr('class', 'bevel').attr('d', `M${-q},${-q}h${2 * q}v${2 * q}h${-2 * q}Z`);
+    if (T.filigree) { // a bracket and a dot in each inner corner
+      const a = q - 4, L = 18;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        f.append('path').attr('class', 'filigree').attr('d', `M${sx * a},${sy * (a - L)}V${sy * a}H${sx * (a - L)}`);
+        f.append('circle').attr('class', 'filigree-dot').attr('cx', sx * (a - 6)).attr('cy', sy * (a - 6)).attr('r', 1.8);
+      }
+    }
+    if (T.shine) f.append('path').attr('class', 'shine').attr('d', band).attr('fill-rule', 'evenodd').attr('fill', 'url(#shine)');
+    if (T.studs) {
+      const s = w * 0.85; // a diamond a little wider than the frame
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]])
+        f.append('path').attr('class', 'stud').attr('fill', T.metal[0])
+          .attr('d', `M${sx * m},${sy * m - s}L${sx * m + s},${sy * m}L${sx * m},${sy * m + s}L${sx * m - s},${sy * m}Z`);
+    }
+  }
   const addImage = (sel, href, half = R, before = null) => sel.insert('image', before)
     .attr('href', href).attr('x', -half).attr('y', -half).attr('width', 2 * half).attr('height', 2 * half)
     .attr('preserveAspectRatio', 'xMidYMid slice')
@@ -242,6 +287,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   topSel.append('path').attr('class', 'disc').attr('d', shape);
   topSel.append('text').attr('class', 'initials').attr('dy', '0.35em').text(n => initials(n.name));
   topSel.filter(n => picture(n)).each(function (n) { addImage(d3.select(this), picture(n)); });
+  topSel.filter(n => STYLE.FRAMES[n.rarity]).each(function (n) { addFrame(d3.select(this), n.rarity); });
   topSel.append('path').attr('class', 'ring').attr('d', shape);
   nodeSel.append('text').attr('class', 'name').attr('y', R + 24).text(n => n.name);
 
