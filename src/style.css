@@ -19,6 +19,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .slider input{width:170px;accent-color:var(--accent)}
 .slider .check{display:flex;align-items:center;gap:6px;cursor:pointer}
 .slider .check input{width:auto;margin:0}
+.no-frames .frame,.no-frames .frame-under{display:none}
 #threshold-val{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums;width:2.6em}
 #status{flex-basis:100%;font-size:13px;color:var(--muted);margin-top:-4px;min-height:1.5em}
 #status[data-kind=error]{color:var(--err)}
@@ -43,8 +44,11 @@ main{position:relative;overflow:hidden}
 .node:not(.calm):hover .back{transform:translateY(calc(var(--k) * var(--spread) * -1))}
 .node.flown .back{visibility:hidden}
 /* lighting: a soft shadow under the whole stack; hovering (or opening) lifts it and the shadow spreads */
-.node .stack{filter:drop-shadow(0 8px 12px rgba(0,0,0,.55));transition:transform .15s ease-out,filter .15s ease-out}
-.node:not(.calm):hover .stack,.node.expanded .stack{transform:translateY(-5px);filter:drop-shadow(0 16px 20px rgba(0,0,0,.65))}
+.node .stack{transition:transform .15s ease-out}
+.node:not(.calm):hover .stack,.node.expanded .stack{transform:translateY(-5px)}
+.node .shadow{pointer-events:none;transform-box:fill-box;transform-origin:center;transition:transform .15s ease-out}
+.node:not(.calm):hover .shadow,.node.expanded .shadow{transform:translateY(6px) scale(1.1)}
+.node.off .glint{animation-play-state:paused}
 .node:not(.calm):hover .ring,.node.expanded .ring{stroke:var(--ink);stroke-width:3px}
 .node .name{fill:var(--ink);font-size:16px;font-weight:700;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:5px}
 /* the one way the background is muted, for hover and for an open artist alike */
@@ -52,11 +56,15 @@ main{position:relative;overflow:hidden}
 .node.hidden{display:none}
 /* rarity frames (STYLE.FRAMES): each tier adds detail, not just colour */
 .frame .metal{stroke:#00000080;stroke-width:1px}
+.frame .groove{fill:none}
+.frame .groove-lip{fill:none;stroke-width:.75px}
 .frame .bevel{fill:none;stroke:#ffffffb0;stroke-width:1px}
-.frame .stud{stroke:#00000099;stroke-width:1px}
-.frame .filigree{fill:none;stroke:#fff1bf;stroke-width:2px;stroke-linecap:round;filter:drop-shadow(0 1px 1px #000a)}
-.frame .filigree-dot{fill:#fff1bf}
-.frame.legendary{filter:drop-shadow(0 0 6px #f2bd40aa)}
+.frame .crest,.frame .gem,.frame-under .crest{stroke-width:1px}
+.frame .crest-echo{fill:none;stroke-width:1px}
+.frame .glint{fill:#fff;opacity:0;transform-box:fill-box;transform-origin:center;animation:glint var(--dur) ease-in-out var(--delay) infinite}
+.frame .glint{scale:.2}
+@keyframes glint{0%,70%,100%{opacity:0;scale:.2}80%{opacity:1;scale:1}}
+@media (prefers-reduced-motion:reduce){.frame .glint{animation:none}}
 /* song rows */
 .tile{cursor:help}
 .tile .card{filter:drop-shadow(0 8px 12px rgba(0,0,0,.55))}

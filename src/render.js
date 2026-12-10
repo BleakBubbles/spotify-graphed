@@ -22,14 +22,27 @@ export const STYLE = {
   SONG_STEP: 180,      // card centre to card centre along the flyout path: a card (LAYOUT.PORTRAIT), its name and date, and a gap
   GAP_DAYS: 90,        // a longer gap between two songs' first plays gets a "7 mo later" note
   // Rarity frames (graph.js decides the tier), inset on the artist card so nothing else moves. Each tier
-  // adds to the last, so rarity reads from more than colour: w = frame width (world px), metal = light,
-  // base, dark; bevel = bright inner edge; studs = gems at the corners (not mid-edge: links arrive and leave there);
-  // filigree = ornaments in the inner corners; shine = a highlight sweeping round it; glow = a halo.
+  // adds to the last, so rarity reads from more than colour: w = frame width (world px), metal = light (gems,
+  // lips), base (the flat frame), dark (grooves, outlines); grooves = [count, width px, depth 0..1] of engraved channels round the frame (depth = how far the groove's colour
+  // stands out from the metal: rare almost blends in, legendary is pronounced);
+  // bevel = bright inner edge; crest = [half-width, height] of an arched ornament with a gem in the middle of
+  // each edge, pointing outward so it never covers the art (links stop at its tip: it's their port);
+  // corners = [half-width, height, sink] of side-crest arches coming out from under the four corners (only the
+  // part outside the card is drawn; h - sink shows past the corner point; half-width 17.6 makes the legs meet the
+  // frame edges 32 px apart, the side crests' base: solved numerically for h 26, sink 18, CORNER_K, so re-solve if those change); ornate = an engraved echo inside the crest; shine = a highlight sweeping round it; glow = a halo.
+  // sheen = [strength 0..1, half-width] of the reflection of a light fixed to the screen: it slides across
+  // the frame as the card moves on screen (pan, zoom). Shinier tiers: stronger, sharper. glints = how many
+  // little stars twinkle on the frame at rest. pane = [strength, half-width] of the same light's reflection in
+  // the pane over the art: much fainter and broader than the frame's so the cover stays readable; plastic on
+  // uncommon up to crystal on legendary (stronger, sharper). The art also sits recessed under the frame (an
+  // inner shadow, INSET_SHADOW).
+  INSET_SHADOW: 0.55,  // how dark the shadow the frame casts onto the art just inside it is
+  LIGHT_DISTANCE: 150, // how close the light over the screen centre is (screen px): closer = the sheen sweeps faster as you pan
   FRAMES: {
-    uncommon:  { w: 4, metal: ['#f2f4f6', '#aab2bb', '#5f6872'] },
-    rare:      { w: 6, metal: ['#dcefff', '#4d8fe3', '#1b4892'], bevel: true },
-    epic:      { w: 7, metal: ['#f1e3ff', '#a467f2', '#4f2194'], bevel: true, studs: true },
-    legendary: { w: 9, metal: ['#fff5cc', '#f2bd40', '#93620f'], bevel: true, studs: true, filigree: true, shine: true, glow: true },
+    uncommon:  { w: 4, metal: ['#f2f4f6', '#aab2bb', '#5f6872'], sheen: [0.3, 0.08], pane: [0.1, 0.3] },
+    rare:      { w: 6, metal: ['#dcefff', '#4d8fe3', '#1b4892'], sheen: [0.5, 0.05], pane: [0.15, 0.2], grooves: [1, 1, 0.3], bevel: true },
+    epic:      { w: 7, metal: ['#f1e3ff', '#a467f2', '#4f2194'], sheen: [0.7, 0.035], pane: [0.2, 0.13], grooves: [1, 1.6, 0.6], glints: 2, bevel: true, crest: [11, 7] },
+    legendary: { w: 9, metal: ['#fff5cc', '#f2bd40', '#93620f'], sheen: [0.95, 0.025], pane: [0.27, 0.08], grooves: [2, 2.2, 1], glints: 4, bevel: true, crest: [16, 11], corners: [17.6, 26, 18], ornate: true, shine: true, glow: true },
   },
 };
 
@@ -86,19 +99,51 @@ export function elbowPath(pts, r = STYLE.ELBOW) {
 /**
  * Orthogonal route from an earlier artist a to a later artist b (world coordinates). It stops `arrow`
  * short of b, where the arrowhead goes, and keeps clear of the cards sticking up out of either
- * artist's stack (`peek(n)`, world px).
+ * artist's stack (`peek(n)`) and of the rarity crest in the middle of each edge (`port(n)`: links start and
+ * end at its tip), both in world px.
  */
-export function route(a, b, R = LAYOUT.PORTRAIT / 2, arrow = 0, peek = () => 0) {
+export function route(a, b, R = LAYOUT.PORTRAIT / 2, arrow = 0, peek = () => 0, port = () => 0) {
   const LABEL = 34; // the name sits under a portrait; vertical routes leave/enter below it
-  if (b.x - a.x >= 2 * R + 2 * arrow) { // side by side: out of a's right edge, across, into b's left edge
-    const mx = (a.x + R + b.x - R) / 2;
-    return elbowPath([[a.x + R, a.y], [mx, a.y], [mx, b.y], [b.x - R - arrow, b.y]]);
+  const ax = a.x + R + port(a), bx = b.x - R - port(b) - arrow;
+  if (bx - ax >= arrow) { // side by side: out of a's right edge, across, into b's left edge
+    const mx = (ax + bx + arrow) / 2;
+    return elbowPath([[ax, a.y], [mx, a.y], [mx, b.y], [bx, b.y]]);
   }
   // first heard at about the same time, so stacked: leave from a's bottom/top, enter b's top/bottom
-  const down = b.y >= a.y;
-  const y1 = down ? a.y + R + LABEL : a.y - R - peek(a), y2 = down ? b.y - R - peek(b) - arrow : b.y + R + LABEL + arrow;
+  const down = b.y >= a.y, top = n => R + Math.max(peek(n), port(n));
+  const y1 = down ? a.y + R + LABEL : a.y - top(a), y2 = down ? b.y - top(b) - arrow : b.y + R + LABEL + arrow;
   const my = (y1 + y2) / 2;
   return elbowPath([[a.x, y1], [a.x, my], [b.x, my], [b.x, y2]]);
+}
+
+/** A soft shadow (or glow) of a size×size square, blurred like CSS drop-shadow's blur radius, as an image:
+ * scaling an image on pan and zoom is cheap, where a CSS/SVG blur filter gets re-blurred every frame. */
+function softSquare(size, blur, color) {
+  const pad = Math.ceil(blur * 1.5), c = document.createElement('canvas'), x = c.getContext('2d');
+  c.width = c.height = size + 2 * pad;
+  x.shadowColor = color; x.shadowBlur = blur; x.shadowOffsetX = c.width; // draw off canvas, keep only the shadow
+  x.fillRect(pad - c.width, pad, size, size);
+  return { href: c.toDataURL(), pad };
+}
+
+/** A rarity crest on the top edge of a card of half-size R: an arch b wide each side, h tall; k = fullness
+ * (0.35 is a pointed arch, higher is blunter). */
+const crestPath = (R, b, h, k = 0.35) => `M${-b},${-R}Q${-k * b},${-R - k * h} 0,${-R - h}Q${k * b},${-R - k * h} ${b},${-R}Z`;
+const EDGES = [0, 90, 180, 270]; // the crest on the top edge, turned to each of the four
+const CORNERS = [45, 135, 225, 315];
+const CORNER_K = 0.45; // nearly straight legs, so they cross the frame edges at a clear angle and read as running under it
+/** The part of a corner crest that shows outside the card (pointing up): the side crests' arch (b wide each side,
+ * h tall) with its base sunk `sink` behind the corner point. The sheen is clipped to it; the arch itself is drawn
+ * whole behind the card. */
+function cornerPath(R, b, h, sink) {
+  const c = R * Math.SQRT2, y0 = sink - c, k = CORNER_K, pts = [];
+  for (let i = 0; i <= 24; i++) { // the arch's left half (quadratic Bézier), sampled
+    const t = i / 24, u = 1 - t;
+    const x = u * u * -b + 2 * u * t * -k * b, y = u * u * y0 + 2 * u * t * (y0 - k * h) + t * t * (y0 - h);
+    if (Math.abs(x) - y > c) pts.push([x, y]); // outside the card's corner
+  }
+  const right = pts.slice(0, -1).reverse().map(([x, y]) => [-x, y]);
+  return `M0,${-c}` + [...pts, ...right].map(([x, y]) => `L${x.toFixed(2)},${y.toFixed(2)}`).join('') + 'Z';
 }
 
 export function renderGraph(svgEl, tipEl, graph, layout) {
@@ -109,17 +154,38 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   const P = LAYOUT.PORTRAIT, R = P / 2, G = LAYOUT.GRID;
   const backsOf = new Map(nodes.map(n => [n, flyoutSongs(n).tiles])); // the cards behind each artist's top one
   const peek = n => backsOf.get(n).length * STYLE.STACK_OFFSET;
-  for (const e of edges) { e.s = byId.get(e.source); e.t = byId.get(e.target); e.d = route(e.s, e.t, R, STYLE.ARROW, peek); }
+  let showFrames = true; // links stop at the crest tips only while frames show
+  const port = n => showFrames ? STYLE.FRAMES[n.rarity]?.crest?.[1] ?? 0 : 0;
+  const reroute = () => { for (const e of edges) e.d = route(e.s, e.t, R, STYLE.ARROW, peek, port); };
+  for (const e of edges) { e.s = byId.get(e.source); e.t = byId.get(e.target); }
+  reroute();
   const f = w => w ** STYLE.CURVE;
 
   // --- endless grid: a pattern on a full-screen rect, moved with the zoom; lines on multiples of G
   const defs = svg.append('defs');
   // the shadow a cover casts onto the one behind it: dark at the cover's edge, fading out
-  // rarity frames: a brushed-metal gradient per tier (light-base-light-base-dark, so it catches the light
-  // twice across the card), and one shared highlight band that sweeps round legendary frames
-  for (const [tier, { metal: [hi, base, lo] }] of Object.entries(STYLE.FRAMES)) {
-    const g = defs.append('linearGradient').attr('id', `metal-${tier}`).attr('x1', 0).attr('y1', 0).attr('x2', 1).attr('y2', 1);
-    [[0, hi], [0.3, base], [0.5, hi], [0.7, base], [1, lo]].forEach(([o, c]) => g.append('stop').attr('offset', o).attr('stop-color', c));
+  // rarity frames: the metal itself is flat (STYLE.FRAMES metal[1]); its shine comes from the moving sheen
+  // below, plus one shared highlight band that sweeps round legendary frames
+  // Per tier also: the frame band as a clip path (cards are centred on 0,0, so one serves every card of the
+  // tier) and the sheen, a soft diagonal band of light across a big square that's slid around under the clip
+  // the inset shadow: four strips along the frame's inner edges, each fading from dark to clear (gradients, no
+  // blur filter, so it costs nothing extra on pan and zoom)
+  for (const [id, x2, y2] of [['top', 0, 1], ['bottom', 0, -1], ['left', 1, 0], ['right', -1, 0]]) {
+    const g = defs.append('linearGradient').attr('id', `inset-${id}`)
+      .attr('x1', x2 < 0 ? 1 : 0).attr('y1', y2 < 0 ? 1 : 0).attr('x2', x2 < 0 ? 0 : x2).attr('y2', y2 < 0 ? 0 : y2);
+    g.append('stop').attr('offset', 0).attr('stop-color', '#000').attr('stop-opacity', STYLE.INSET_SHADOW);
+    g.append('stop').attr('offset', 1).attr('stop-color', '#000').attr('stop-opacity', 0);
+  }
+  for (const [tier, { w, crest, corners, pane, sheen: [strength, half] }] of Object.entries(STYLE.FRAMES)) {
+    const q = R - w, clip = defs.append('clipPath').attr('id', `band-${tier}`); // the frame, crests included
+    defs.append('clipPath').attr('id', `pane-${tier}`).append('rect').attr('x', -q).attr('y', -q).attr('width', 2 * q).attr('height', 2 * q);
+    const pg = defs.append('linearGradient').attr('id', `pane-sheen-${tier}`).attr('x1', 0).attr('y1', 0).attr('x2', 1).attr('y2', 1);
+    [[0.5 - pane[1], 0], [0.5, pane[0]], [0.5 + pane[1], 0]].forEach(([o, a]) => pg.append('stop').attr('offset', o).attr('stop-color', '#fff').attr('stop-opacity', a));
+    clip.append('path').attr('clip-rule', 'evenodd').attr('d', `M${-R},${-R}h${P}v${P}h${-P}ZM${-q},${-q}v${2 * q}h${2 * q}v${-2 * q}Z`);
+    if (crest) for (const a of EDGES) clip.append('path').attr('d', crestPath(R, ...crest)).attr('transform', `rotate(${a})`);
+    if (corners) for (const a of CORNERS) clip.append('path').attr('d', cornerPath(R, ...corners)).attr('transform', `rotate(${a})`);
+    const sh = defs.append('linearGradient').attr('id', `sheen-${tier}`).attr('x1', 0).attr('y1', 0).attr('x2', 1).attr('y2', 1);
+    [[0.5 - half, 0], [0.5, strength], [0.5 + half, 0]].forEach(([o, a]) => sh.append('stop').attr('offset', o).attr('stop-color', '#fff').attr('stop-opacity', a));
   }
   const shine = defs.append('linearGradient').attr('id', 'shine').attr('x1', 0).attr('y1', 0).attr('x2', 1).attr('y2', 1);
   [[0.4, 0], [0.5, 0.85], [0.6, 0]].forEach(([o, a]) => shine.append('stop').attr('offset', o).attr('stop-color', '#fff').attr('stop-opacity', a));
@@ -236,25 +302,69 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     .attr('y', n => -R - fanned(n)).attr('height', n => P + fanned(n) + 32);
   const shape = `M${-R},${-R}h${P}v${P}h${-P}Z`; // square cover; images crop to their own box (slice)
   // a rarity frame, inset on a card (see STYLE.FRAMES)
+  const glow = softSquare(P, 6, '#f2bd40aa');
   function addFrame(card, tier) {
-    const T = STYLE.FRAMES[tier], w = T.w, q = R - w, m = R - w / 2; // inner edge, frame centre line
+    const T = STYLE.FRAMES[tier], w = T.w, q = R - w, m = R - w / 2; // inner edge, frame centre line (glints)
     const band = `${shape}M${-q},${-q}v${2 * q}h${2 * q}v${-2 * q}Z`; // the frame: card square minus its inside
     const f = card.append('g').attr('class', `frame ${tier}`);
-    f.append('path').attr('class', 'metal').attr('d', band).attr('fill-rule', 'evenodd').attr('fill', `url(#metal-${tier})`);
+    // the pane over the art: the art sits recessed (inset shadow), and the glass catches the same light, faintly
+    const pane = f.append('g').attr('class', 'pane').attr('clip-path', `url(#pane-${tier})`);
+    const D = 8; // how far the inset shadow reaches into the art
+    for (const [id, x, y, wd, ht] of [['top', -q, -q, 2 * q, D], ['bottom', -q, q - D, 2 * q, D], ['left', -q, -q, D, 2 * q], ['right', q - D, -q, D, 2 * q]])
+      pane.append('rect').attr('x', x).attr('y', y).attr('width', wd).attr('height', ht).attr('fill', `url(#inset-${id})`);
+    pane.append('rect').attr('class', 'sheen')
+      .attr('x', -2 * P).attr('y', -2 * P).attr('width', 4 * P).attr('height', 4 * P).attr('fill', `url(#pane-sheen-${tier})`);
+    // the legendary sweep crosses the glass too, fainter; card-sized so it shares the frame's gradient box and moves as one band
+    if (T.shine) pane.append('rect').attr('class', 'shine').attr('x', -R).attr('y', -R).attr('width', 2 * R).attr('height', 2 * R)
+      .attr('fill', 'url(#shine)').attr('opacity', 0.33);
+    f.append('path').attr('class', 'metal').attr('d', band).attr('fill-rule', 'evenodd').attr('fill', T.metal[1]); // flat: all the shine comes from the moving light
+    // engraved grooves: a dark channel in the darker shade, with a faint lit lip just inside it so it reads as cut in
+    const square = a => `M${-a},${-a}h${2 * a}v${2 * a}h${-2 * a}Z`;
+    const [count = 0, width = 0, depth = 0] = T.grooves ?? [];
+    for (let i = 1; i <= count; i++) { // wider on rarer tiers; depth fades the dark channel and its lit lip into the flat metal
+      const a = R - w * i / (count + 1);
+      f.append('path').attr('class', 'groove').attr('d', square(a)).attr('stroke', T.metal[2]).attr('stroke-width', width).attr('stroke-opacity', depth);
+      f.append('path').attr('class', 'groove-lip').attr('d', square(a - width / 2 - 0.4)).attr('stroke', T.metal[0])
+        .attr('stroke-opacity', (0.25 + 0.12 * width) * depth);
+    }
     if (T.bevel) f.append('path').attr('class', 'bevel').attr('d', `M${-q},${-q}h${2 * q}v${2 * q}h${-2 * q}Z`);
-    if (T.filigree) { // a bracket and a dot in each inner corner
-      const a = q - 4, L = 18;
-      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        f.append('path').attr('class', 'filigree').attr('d', `M${sx * a},${sy * (a - L)}V${sy * a}H${sx * (a - L)}`);
-        f.append('circle').attr('class', 'filigree-dot').attr('cx', sx * (a - 6)).attr('cy', sy * (a - 6)).attr('r', 1.8);
+    if (T.crest) { // arched crests mid-edge, pointing outward, each with a gem (and an engraved echo on ornate tiers)
+      const [b, h] = T.crest;
+      for (const a of EDGES) {
+        const c = f.append('g').attr('transform', `rotate(${a})`);
+        c.append('path').attr('class', 'crest').attr('d', crestPath(R, b, h)).attr('fill', T.metal[1]).attr('stroke', T.metal[2]);
+        if (T.ornate) c.append('path').attr('class', 'crest-echo').attr('d', crestPath(R + h * 0.2, b * 0.55, h * 0.45)).attr('stroke', T.metal[2]);
+        const [gy, gr] = T.ornate ? [0.38, 0.13] : [0.32, 0.2]; // ornate: a smaller pearl that sits inside the echo
+        c.append('circle').attr('class', 'gem').attr('cy', -R - h * gy).attr('r', h * gr).attr('fill', T.metal[0]).attr('stroke', T.metal[2]);
       }
     }
+    if (T.corners) { // whole arches behind the card, so their legs visibly run in under the frame; pearls on top
+      const [b, h, sink] = T.corners;
+      const under = card.insert('g', ':first-child').attr('class', 'frame-under');
+      for (const a of CORNERS) {
+        under.append('path').attr('class', 'crest').attr('transform', `rotate(${a})`)
+          .attr('d', crestPath(R * Math.SQRT2 - sink, b, h, CORNER_K)).attr('fill', T.metal[1]).attr('stroke', T.metal[2]);
+        f.append('circle').attr('transform', `rotate(${a})`).attr('class', 'gem').attr('cy', -R * Math.SQRT2 - (h - sink) * 0.4).attr('r', 1.8).attr('fill', T.metal[0]).attr('stroke', T.metal[2]);
+      }
+    }
+    // the screen-fixed light's reflection: positioned on every pan and zoom (redraw)
+    f.append('g').attr('clip-path', `url(#band-${tier})`).append('rect').attr('class', 'sheen')
+      .attr('x', -2 * P).attr('y', -2 * P).attr('width', 4 * P).attr('height', 4 * P).attr('fill', `url(#sheen-${tier})`);
     if (T.shine) f.append('path').attr('class', 'shine').attr('d', band).attr('fill-rule', 'evenodd').attr('fill', 'url(#shine)');
-    if (T.studs) {
-      const s = w * 0.85; // a diamond a little wider than the frame
-      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]])
-        f.append('path').attr('class', 'stud').attr('fill', T.metal[0])
-          .attr('d', `M${sx * m},${sy * m - s}L${sx * m + s},${sy * m}L${sx * m},${sy * m + s}L${sx * m - s},${sy * m}Z`);
+    if (T.glow) card.insert('image', ':first-child').attr('class', 'glow').attr('href', glow.href)
+      .attr('x', -R - glow.pad).attr('y', -R - glow.pad).attr('width', P + 2 * glow.pad).attr('height', P + 2 * glow.pad);
+    if (T.glints) { // four-point stars at spots along the frame that stay put for each artist, twinkling out of step (CSS)
+      let h = [...card.datum().id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+      const rnd = () => ((h = (h * 1103515245 + 12345) >>> 0) / 2 ** 32);
+      const s = w * 0.9;
+      for (let i = 0; i < T.glints; i++) {
+        const side = Math.floor(rnd() * 4), t = (rnd() * 1.6 - 0.8) * m; // along one side, clear of the corners
+        const [x, y] = [[t, -m], [m, t], [t, m], [-m, t]][side];
+        // placed by a wrapper: CSS scale on the path itself would scale its translate too, flying it in from the card centre
+        f.append('g').attr('transform', `translate(${x},${y})`).append('path').attr('class', 'glint')
+          .style('--delay', `${(rnd() * 4).toFixed(2)}s`).style('--dur', `${(2.5 + rnd() * 2).toFixed(2)}s`)
+          .attr('d', `M0,${-s}Q0,0 ${s},0Q0,0 0,${s}Q0,0 ${-s},0Q0,0 0,${-s}Z`);
+      }
     }
   }
   const addImage = (sel, href, half = R, before = null) => sel.insert('image', before)
@@ -272,6 +382,11 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   // narrow shadow onto the one behind, just above its own top edge.
   const castShadow = sel => sel.append('rect').attr('class', 'cast').attr('fill', 'url(#cast-shadow)')
     .attr('x', -R).attr('y', -R - STYLE.STACK_OFFSET).attr('width', P).attr('height', STYLE.STACK_OFFSET);
+  // the stack's shadow on the canvas below (lifted cards cast a bigger one: CSS on .shadow)
+  const drop = softSquare(P, 12, 'rgba(0,0,0,.55)');
+  nodeSel.append('image').attr('class', 'shadow').attr('href', drop.href).attr('preserveAspectRatio', 'none')
+    .attr('x', -R - drop.pad).attr('y', n => -R - peek(n) - drop.pad + 8)
+    .attr('width', P + 2 * drop.pad).attr('height', n => P + peek(n) + 2 * drop.pad);
   const stackSel = nodeSel.append('g').attr('class', 'stack');
   stackSel.each(function (n) {
     const backs = backsOf.get(n);
@@ -400,9 +515,25 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   }
 
   // --- everything that follows the zoom
+  // where the reflection of a light hanging close over the screen centre sits on each frame: from the
+  // card's offset from the centre, in units of LIGHT_DISTANCE, so a card crossing under the light sees
+  // the sheen sweep corner to corner, and cards far from it catch little
+  const sheenSel = nodeSel.selectAll('.sheen');
   function redraw() {
     const W = svgEl.clientWidth, H = svgEl.clientHeight;
     gWorld.attr('transform', transform);
+    // cards off screen skip the sheen update and pause their glints (.off); classes change only on the edge
+    const pad = P * transform.k;
+    nodeSel.each(function (n) {
+      const x = transform.applyX(n.x), y = transform.applyY(n.y);
+      const on = x > -pad && x < W + pad && y > -pad && y < H + pad;
+      if (on !== n.onScreen) { n.onScreen = on; this.classList.toggle('off', !on); }
+    });
+    sheenSel.filter(n => n.onScreen).attr('transform', n => {
+      const d = (transform.applyX(n.x) - W / 2 + transform.applyY(n.y) - H / 2) / (2 * STYLE.LIGHT_DISTANCE);
+      const t = -Math.max(-2, Math.min(2, d)) * P / 2; // past ±1 the band is off the card; clamp keeps it off
+      return `translate(${t},${t})`;
+    });
     pattern.attr('patternTransform', transform);
     gridline.attr('stroke-width', 1 / transform.k); // keep gridlines 1px on screen
     gLaneLabels.selectAll('text').data(lanes).join('text')
@@ -444,6 +575,10 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   return {
     setThreshold(t) { threshold = t; const c = drawEdges(); styleNodes(); return c; },
     setHideUnlinked(on) { hideUnlinked = on; styleNodes(); },
+    setShowFrames(on) {
+      showFrames = on; svg.classed('no-frames', !on);
+      reroute(); gEdges.selectAll('.edge path').attr('d', e => e.d);
+    },
     fit,
     home,
     edgeCount: count,

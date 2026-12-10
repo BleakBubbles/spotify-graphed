@@ -9,7 +9,10 @@ The technical next steps in `CLAUDE.md` (real data, tuning, song similarity) are
 - ~~**Show which way links point.**~~ Done 2026-12-09: a dot where each link leaves the earlier artist and a plain arrowhead where it enters the later one.
 - ~~**Artists with no links above the threshold.**~~ Done 2026-12-09: a "Hide unlinked artists" checkbox next to the slider.
 - ~~**Rarity tiers by how niche an artist is.**~~ Done 2026-12-09: fixed ListenBrainz listener counts, shown as increasingly ornate frames (decision 14 in `CLAUDE.md`). Thresholds still need tuning on real data.
-- **More ornate rarity frames, later.** The current frames are gradients and simple shapes, a first pass. Later: more intricate shapes, textures and realistic lighting.
+- **More ornate rarity frames, later.** Level 1 done 2026-12-09: a sheen from a light fixed to the screen (moves with pan and zoom) and glints at rest. Next levels, as discussed:
+  - Level 2: drawn frame artwork per tier (SVG or transparent PNG: scrollwork, engraving, gem settings), with the same moving sheen clipped to it. Mostly an art job.
+  - Level 3: WebGL material lighting (bump/normal maps, refracting gems, foil or holographic shifts). On phones, device tilt could move the light. Only once the art justifies it.
+  - Performance guards when needed: costly effects only on rare-and-up, off when zoomed far out, paused while panning.
 
 ## Journey (shareable "Wrapped"-style story)
 

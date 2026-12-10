@@ -31,6 +31,8 @@ assert.match(stacked, /^M0,94/); assert.match(stacked, /L10,340$/);
 assert.match(route({ x: 0, y: 0 }, { x: 400, y: 50 }, 60, 10), /L330,50$/);
 assert.match(route({ x: 0, y: 0 }, { x: 10, y: 400 }, 60, 10, () => 20), /L10,310$/);
 assert.match(route({ x: 0, y: 400 }, { x: 10, y: 0 }, 60, 10, () => 20), /^M0,320/);
+// rarity crests are the ports: links start at the earlier artist's crest tip and end (arrow included) at the later one's
+assert.match(route({ x: 0, y: 0 }, { x: 400, y: 50 }, 60, 10, () => 0, () => 11), /^M71,0.*L319,50$/);
 assert.ok(!/NaN/.test(route({ x: 0, y: 0 }, { x: 400, y: 0 }, 60)), 'straight edge has no NaN');
 console.log('routing ok');
 
