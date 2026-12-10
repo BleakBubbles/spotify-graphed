@@ -66,6 +66,7 @@ main{position:relative;overflow:hidden}
 .far .glint,.far .shine,.far .sheen,.far .pane,.far .groove,.far .groove-lip,.far .crest-echo,.far .gem,.far .cast,.far .bevel{display:none}
 /* hover intent: the fan waits 30 ms before starting (sweeping across the graph doesn't ripple every stack) and
    50 ms before folding back (skimming the edge doesn't flicker); a transition uses the delay of the state it goes to */
+/* link tooltips use the same delays (STYLE.HOVER_IN, HOVER_OUT in render.js) */
 .node .back,.node .stack,.node .shadow{transition-delay:50ms}
 .node:not(.calm):hover .back,.node:not(.calm):hover .stack,.node:not(.calm):hover .shadow{transition-delay:30ms}
 .node.expanded .ring{stroke:var(--ink);stroke-width:3px}

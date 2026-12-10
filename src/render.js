@@ -9,8 +9,8 @@ import { LAYOUT } from './layout.js';
 export const STYLE = {
   CURVE: 0.6,          // gentle curve on weight -> opacity/width
   MIN_OPACITY: 0.15,
-  MIN_WIDTH: 0.8,
-  MAX_WIDTH: 5,
+  MIN_WIDTH: 1.5,
+  MAX_WIDTH: 7,
   EDGE_COLOR: '#d9d9d9', // one neutral tone for every edge
   ELBOW: 24,           // corner radius of edge bends, world px
   ARROW: 10,           // arrowhead length (and width) where a link enters the later artist, world px
@@ -19,6 +19,7 @@ export const STYLE = {
   FAR_PX: 40, // portraits smaller than this on screen drop the frames' fine detail and moving light (.far)
   MIN_PORTRAIT_PX: 110, // ...or fewer, so a portrait is at least this big on screen (phones: about 3 across)
   STACK_OFFSET: 4,     // how far each card behind the top one peeks out above it (world px)
+  HOVER_IN: 30, HOVER_OUT: 50, // ms; hover intent for link tooltips, matching the stacks' delays in style.css
   STACK_SPREAD: 10,    // ...and how far on hover, when the stack fans up to say "this opens"
   SONGS_SHOWN: 5,      // cards in an opened artist's song column; with more songs than that, the last is "+N more"
   SONG_STEP: 180,      // card centre to card centre along the flyout path: a card (LAYOUT.PORTRAIT), its name and date, and a gap
@@ -234,7 +235,16 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     if (y + th > box.height) y -= th + 28;
     tipEl.style.transform = `translate(${Math.max(4, x)}px,${Math.max(4, y)}px)`;
   };
-  const hideTip = () => { tipEl.hidden = true; };
+  let tipTimer, tipEdge = null; // the link whose tooltip is showing, see edgeHover
+  const hideTip = () => { clearTimeout(tipTimer); tipEdge = null; tipEl.hidden = true; };
+  // hover intent, as for the stacks (style.css): a link's tooltip waits HOVER_IN before showing and HOVER_OUT
+  // before hiding, so sweeping the pointer across the graph doesn't flash one for every link it crosses
+  let lastEv;
+  const edgeHover = {
+    enter(ev, e) { lastEv = ev; clearTimeout(tipTimer); tipTimer = setTimeout(() => { tipEdge = e; showTip(lastEv, edgeTip(e)); }, STYLE.HOVER_IN); },
+    move(ev, e) { lastEv = ev; if (tipEdge === e) showTip(ev, edgeTip(e)); },
+    leave() { clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, STYLE.HOVER_OUT); },
+  };
   // the open artist's details: a card on the side of the artist away from its songs (placed in redraw)
   const panel = tipEl.parentNode.appendChild(Object.assign(document.createElement('div'), { id: 'details', className: 'pop', hidden: true }));
 
@@ -267,8 +277,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
         const g = enter.append('g').attr('class', 'edge');
         g.append('path').attr('class', 'line');
         g.append('path').attr('class', 'hit')
-          .on('mousemove', (ev, e) => showTip(ev, edgeTip(e)))
-          .on('mouseleave', hideTip);
+          .on('mouseenter', edgeHover.enter).on('mousemove', edgeHover.move).on('mouseleave', edgeHover.leave);
         return g;
       });
     edgeSel.selectAll('path').attr('d', e => e.d);
