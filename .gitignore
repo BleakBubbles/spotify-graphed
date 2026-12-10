@@ -6,3 +6,4 @@ dist/
 .dev.vars
 .claude/settings.local.json
 .playwright-mcp/
+BACKLOG.md
