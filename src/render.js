@@ -15,7 +15,8 @@ export const STYLE = {
   ELBOW: 24,           // corner radius of edge bends, world px
   ARROW: 10,           // arrowhead length (and width) where a link enters the later artist, world px
   DOT: 10,             // diameter of the dot where a link leaves the earlier artist, world px
-  PORTRAITS_ACROSS: 7, // the default view is about this many portraits wide
+  PORTRAITS_ACROSS: 7, // the default view is about this many portraits wide...
+  MIN_PORTRAIT_PX: 110, // ...or fewer, so a portrait is at least this big on screen (phones: about 3 across)
   STACK_OFFSET: 4,     // how far each card behind the top one peeks out above it (world px)
   STACK_SPREAD: 10,    // ...and how far on hover, when the stack fans up to say "this opens"
   SONGS_SHOWN: 5,      // cards in an opened artist's song column; with more songs than that, the last is "+N more"
@@ -555,10 +556,14 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     if (open) { // on the other side of the artist from its songs, centred on it; part of the graph, so it zooms too
       const n = open.n, k = transform.k, gap = 16, down = open.at(0)[1] > 0, h = panel.offsetHeight;
       const y = down ? n.y - R - peek(n) - gap - h : n.y + R + 34 + gap; // above the stack, or below the name
-      panel.style.transform = `translate(${transform.applyX(n.x) - panel.offsetWidth * k / 2}px,${transform.applyY(y)}px) scale(${k})`;
+      const w = panel.offsetWidth * k, x = Math.max(8, Math.min(W - w - 8, transform.applyX(n.x) - w / 2)); // never off the side
+      panel.style.transform = `translate(${x}px,${transform.applyY(y)}px) scale(${k})`;
     }
+    const vx = transform.rescaleX(layout.x);
     gAxis.attr('transform', `translate(0,${H - 32})`)
-      .call(d3.axisBottom(transform.rescaleX(layout.x)).ticks(Math.max(2, Math.floor(W / 110))).tickSizeOuter(0));
+      // ticks spread over the stretch of time on screen, not the whole timeline (else a phone gets one tick in view)
+      .call(d3.axisBottom(d3.scaleTime().domain([vx.invert(0), vx.invert(W)]).range([0, W]))
+        .ticks(Math.max(2, Math.floor(W / 110))).tickSizeOuter(0));
   }
 
 
@@ -567,9 +572,10 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   svg.call(zoom).on('dblclick.zoom', null);
   // default view: close up, a few portraits wide, starting at the first artist you heard
   const home = () => {
-    const W = svgEl.clientWidth, H = svgEl.clientHeight, k = W / (STYLE.PORTRAITS_ACROSS * P);
+    const W = svgEl.clientWidth, H = svgEl.clientHeight;
+    const across = Math.max(1, Math.min(STYLE.PORTRAITS_ACROSS, W / STYLE.MIN_PORTRAIT_PX)), k = W / (across * P);
     const first = nodes.reduce((a, b) => (b.first < a.first ? b : a));
-    svg.call(zoom.transform, d3.zoomIdentity.translate(W / STYLE.PORTRAITS_ACROSS - k * first.x, H / 2 - k * first.y).scale(k));
+    svg.call(zoom.transform, d3.zoomIdentity.translate(W / across - k * first.x, H / 2 - k * first.y).scale(k));
   };
   // whole graph on screen
   const fit = () => {

@@ -64,6 +64,12 @@ function show(artists, enrich, label, note = '') {
   status(`${label}: ${graph.nodes.length} artists, ${graph.edges.length} candidate links${note}`, 'ok');
 }
 
+// phones: Options opens the header's controls as a sheet; building or loading the demo closes it
+const header = document.querySelector('header'), optionsBtn = $('options');
+const setOptions = open => { header.classList.toggle('open', open); optionsBtn.setAttribute('aria-expanded', open); };
+optionsBtn.addEventListener('click', () => setOptions(!header.classList.contains('open')));
+for (const b of [els.build, els.demo]) b.addEventListener('click', () => setOptions(false));
+
 els.build.addEventListener('click', async () => {
   els.build.disabled = true;
   try {
