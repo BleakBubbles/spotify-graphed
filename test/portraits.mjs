@@ -83,3 +83,27 @@ const { fetchCovers } = await import('../src/covers.js');
   assert.deepEqual(asked, ['d', 'e'], 'only the albums the 429 left unlooked');
   console.log('covers ok');
 }
+
+// --- a failed MusicBrainz search is retried next build, not cached as "not found"
+{
+  const store = new Map(), realFetch = globalThis.fetch;
+  globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  globalThis.fetch = async () => new Response('busy', { status: 500 });
+  const c = new MetaBrainz(); c.mb.gap = 0;
+  assert.equal(await c.lookup('Some Band'), null); assert.equal(c.failed, 1); assert.equal(store.size, 0, 'failure not cached');
+  globalThis.fetch = async () => J({ artists: [{ id: A, name: 'Some Band', score: 100, tags: [] }] });
+  assert.equal((await c.lookup('Some Band')).mbid, A);
+  globalThis.fetch = async () => J({ artists: [] });
+  assert.equal(await c.lookup('Nobody'), null); assert.equal(c.failed, 1); assert.equal(store.size, 2, 'a real miss is cached');
+  // the same name beats a better-tagged "The ..."; an alias is searched only when the name finds nothing
+  const tags = n => Array.from({ length: n }, (_, i) => ({ name: 't' + i, count: 1 }));
+  globalThis.fetch = async () => J({ artists: [
+    { id: B, name: 'The Burial', score: 100, tags: tags(9), aliases: [{ name: 'Burial' }] },
+    { id: C, name: 'Burial', score: 100, tags: tags(2) }] });
+  assert.equal((await c.lookup('Burial')).mbid, C);
+  globalThis.fetch = async url => J({ artists: decodeURIComponent(url).includes('alias:')
+    ? [{ id: B, name: '파란노을', score: 100, tags: [], aliases: [{ name: 'Parannoul' }] }] : [] });
+  assert.equal((await c.lookup('Parannoul')).mbid, B);
+  globalThis.fetch = realFetch; delete globalThis.localStorage;
+  console.log('lookup failures and aliases ok');
+}

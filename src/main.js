@@ -83,7 +83,8 @@ els.build.addEventListener('click', async () => {
       status(`Looking up artists ${i}/${n} — ${name}${n - i ? ` (up to ~${left} min left; cached after the first run)` : ''}`);
     });
     await fetchCovers(artists.flatMap(stackAlbums).filter(Boolean), (i, n) => status(`Fetching album covers ${i}/${n} (cached after the first run)`));
-    const note = enrich.unmatched ? ` · ${enrich.unmatched} not found on MusicBrainz` : '';
+    const note = (enrich.unmatched ? ` · ${enrich.unmatched} not found on MusicBrainz` : '')
+      + (enrich.failed ? ` · ${enrich.failed} couldn't be looked up (MusicBrainz busy?), try again later` : '');
     show(artists, enrich, 'Your history', note);
   } catch (err) {
     status(err.message || String(err), 'error');

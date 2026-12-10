@@ -22,7 +22,7 @@ const SIM_ALGORITHM = 'session_based_days_7500_session_300_contribution_5_thresh
 const MB_GAP_MS = 1100;   // MusicBrainz allows 1 request/sec per IP
 const LB_GAP_MS = 250;
 const MIN_MATCH_SCORE = 90; // MusicBrainz search score (0-100) needed to accept a match
-const CACHE = 'dg:mb:v1:';
+const CACHE = 'dg:mb:v2:'; // v2: alias fallback, so v1's cached misses are retried
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function cacheGet(k) { try { const v = localStorage.getItem(CACHE + k); return v ? JSON.parse(v) : null; } catch { return null; } }
@@ -49,6 +49,7 @@ export class MetaBrainz {
    * With neither, portraits come from Wikidata only.
    */
   constructor({ fanartKey = '', fanartProxy = '' } = {}) {
+    this.failed = 0; // lookups that got no answer (busy or offline): not cached, retried next build
     this.mb = new Throttle(MB_GAP_MS); this.lb = new Throttle(LB_GAP_MS); this.fa = new Throttle(FANART_GAP_MS);
     this.fanartKey = fanartKey; this.fanartProxy = fanartProxy;
   }
@@ -58,14 +59,22 @@ export class MetaBrainz {
     const key = 'artist:' + norm(artist);
     const hit = cacheGet(key);
     if (hit) return hit.missing ? null : hit;
-    await this.mb.wait();
-    const q = `artist:"${artist.replace(/["\\]/g, '\\$&')}"`;
-    const body = await getJson(`${MB}?query=${encodeURIComponent(q)}&limit=5&fmt=json`, { headers: { Accept: 'application/json' } });
-    const cands = (body?.artists ?? []).filter(a => a.score >= MIN_MATCH_SCORE);
-    // prefer an exact name match among confident results, then the most-tagged (usually the famous one)
-    const exact = cands.filter(a => norm(a.name) === norm(artist));
-    const best = (exact.length ? exact : cands)
-      .sort((a, b) => (b.tags?.length ?? 0) - (a.tags?.length ?? 0) || b.score - a.score)[0];
+    const name = `"${artist.replace(/["\\]/g, '\\$&')}"`, same = x => norm(x) === norm(artist);
+    // closest name first: same name, then same after norm() ("The Burial" ~ "Burial"); then the most-tagged
+    const rank = a => (a.name.toLowerCase() === artist.toLowerCase()) * 2 + same(a.name);
+    const byTags = (a, b) => (b.tags?.length ?? 0) - (a.tags?.length ?? 0) || b.score - a.score;
+    let best;
+    // aliases only when the name finds nothing (e.g. Parannoul is listed as 파란노을): searching both at
+    // once lets alias hits outscore the right artist (Duster 69 lists "Duster")
+    for (const field of ['artist', 'alias']) {
+      await this.mb.wait();
+      const body = await getJson(`${MB}?query=${encodeURIComponent(field + ':' + name)}&limit=5&fmt=json`, { headers: { Accept: 'application/json' } });
+      if (!body) { this.failed++; return null; } // failed, not "no match": don't cache
+      const cands = (body.artists ?? []).filter(a => a.score >= MIN_MATCH_SCORE);
+      best = field === 'artist' ? cands.sort((a, b) => rank(b) - rank(a) || byTags(a, b))[0]
+        : cands.filter(a => a.aliases?.some(x => same(x.name))).sort(byTags)[0];
+      if (best) break;
+    }
     if (!best) { cacheSet(key, { missing: true }); return null; }
     const tags = (best.tags ?? []).sort((a, b) => b.count - a.count)
       .map(t => t.name.toLowerCase()).filter(t => !JUNK_TAGS.has(t) && norm(t) !== norm(artist));
@@ -81,6 +90,7 @@ export class MetaBrainz {
     if (hit) return hit;
     await this.lb.wait();
     const body = await getJson(`${LB_SIMILAR}?artist_mbids=${mbid}&algorithm=${SIM_ALGORITHM}`);
+    if (!body) return []; // failed (an unknown artist is 200 []): don't cache
     const list = Array.isArray(body) ? body.filter(a => a.artist_mbid !== mbid) : [];
     const top = Math.max(1, ...list.map(a => a.score));
     const out = list.map(a => [a.artist_mbid, +(a.score / top).toFixed(3)]);
@@ -166,7 +176,7 @@ export async function enrichArtists(client, artists, onProgress = () => {}) {
   for (const a of artists) {
     const info = await client.lookup(a.name);
     const sim = info ? await client.similar(info.mbid) : [];
-    if (!info) unmatched++;
+    if (!info) unmatched++; // includes failed lookups, see client.failed
     out.set(a.name, { key: info?.mbid ?? null, listeners: 0, tags: info?.tags ?? [], image: null, similar: new Map(sim) });
     onProgress(++done, artists.length, a.name);
   }
@@ -174,6 +184,6 @@ export async function enrichArtists(client, artists, onProgress = () => {}) {
   const pop = await client.popularity(mbids).catch(() => new Map());
   const imgs = await client.portraits(mbids).catch(() => new Map());
   for (const e of out.values()) { e.listeners = pop.get(e.key) ?? 0; e.image = imgs.get(e.key) ?? null; }
-  out.unmatched = unmatched;
+  out.unmatched = unmatched - client.failed; out.failed = client.failed;
   return out;
 }
