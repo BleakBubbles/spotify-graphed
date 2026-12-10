@@ -293,9 +293,16 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
 
   const neighbours = id => new Set([id, ...edges.filter(e => e.weight >= threshold && (e.source === id || e.target === id))
     .flatMap(e => [e.source, e.target])]);
+  let hideUnlinked = false; // hide artists with no link at the current threshold (they never move; others don't either)
+  const isHidden = () => {
+    const linked = new Set(edges.filter(e => e.weight >= threshold).flatMap(e => [e.source, e.target]));
+    return n => hideUnlinked && !linked.has(n.id);
+  };
   function styleNodes() {
-    const focus = focusId(), near = focus ? neighbours(focus) : null;
-    nodeSel.classed('muted', n => !!near && !near.has(n.id)).classed('expanded', n => n === open?.n);
+    const focus = focusId(), near = focus ? neighbours(focus) : null, hidden = isHidden();
+    if (open && hidden(open.n)) toggleFlyout(null); // its last link just went under the threshold
+    nodeSel.classed('muted', n => !!near && !near.has(n.id)).classed('expanded', n => n === open?.n)
+      .classed('hidden', hidden);
   }
 
   // --- song flyout: clicking an artist flies the cards behind its top card out of the stack, in a
@@ -436,6 +443,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   home();
   return {
     setThreshold(t) { threshold = t; const c = drawEdges(); styleNodes(); return c; },
+    setHideUnlinked(on) { hideUnlinked = on; styleNodes(); },
     fit,
     home,
     edgeCount: count,

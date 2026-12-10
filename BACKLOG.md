@@ -7,8 +7,7 @@ The technical next steps in `CLAUDE.md` (real data, tuning, song similarity) are
 ## Graph view
 
 - ~~**Show which way links point.**~~ Done 2026-12-09: a dot where each link leaves the earlier artist and a plain arrowhead where it enters the later one.
-- **Artists with no links above the threshold.** Decided: make them **hideable** (an option to hide artists with no visible links at the current threshold).
-  - Today every artist is always drawn, linked or not; the slider only hides links (decision 1). Hiding must not move the others.
+- ~~**Artists with no links above the threshold.**~~ Done 2026-12-09: a "Hide unlinked artists" checkbox next to the slider.
 - ~~**Rarity tiers by how niche an artist is.**~~ Done 2026-12-09: fixed ListenBrainz listener counts, shown as increasingly ornate frames (decision 14 in `CLAUDE.md`). Thresholds still need tuning on real data.
 - **More ornate rarity frames, later.** The current frames are gradients and simple shapes, a first pass. Later: more intricate shapes, textures and realistic lighting.
 

@@ -58,7 +58,7 @@ The similar-artist score is ListenBrainz's session-based score, scaled so each a
 
 ### Display rules
 
-- **Slider:** hides links below the confidence threshold. It never moves artists.
+- **Slider:** hides links below the confidence threshold. It never moves artists. **Hide unlinked artists** also hides artists left with no link at that threshold.
 - **Artists:** stacks of cover cards (from Spotify's embed service, no key). The top card is the album of the first song you heard by them; behind it sit their top songs, which fan up when you hover. Without covers, an artist photo (Wikidata, fanart.tv) or initials stand in. The view opens close up at your first artist; **Show everything** zooms out to the whole graph.
 - **Rarity:** a frame on the artist card shows how niche they are, from ListenBrainz listener counts: none (common), silver (uncommon, under 50k), blue with a bevel (rare, under 10k), violet with corner gems (epic, under 2k), gold with filigree, shine and glow (legendary, under 300).
 - **Links:** one neutral grey, routed at right angles with rounded corners, with a small dot where they leave the earlier artist and a plain arrowhead where they enter the later one, so a link that starts at an artist reads apart from one passing behind it. Thickness and opacity are set from the absolute weight on a gentle curve (`w^0.6`), with an opacity floor of 0.15 and a minimum width of 0.8 px.

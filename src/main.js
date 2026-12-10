@@ -10,7 +10,7 @@ const $ = id => document.getElementById(id);
 const els = {
   files: $('files'), drop: $('drop'), fileNote: $('file-note'), topN: $('top-n'),
   build: $('build'), demo: $('demo'), status: $('status'), slider: $('threshold'), tval: $('threshold-val'),
-  ecount: $('edge-count'), svg: $('graph'), tip: $('tip'), empty: $('empty'), fit: $('fit'), home: $('home'),
+  ecount: $('edge-count'), hideUnlinked: $('hide-unlinked'), svg: $('graph'), tip: $('tip'), empty: $('empty'), fit: $('fit'), home: $('home'),
 };
 
 let records = [];
@@ -52,6 +52,8 @@ function show(artists, enrich, label, note = '') {
     els.tval.textContent = (+els.slider.value).toFixed(2);
     els.ecount.textContent = `${view.setThreshold(+els.slider.value)} of ${graph.edges.length} links`;
   };
+  view.setHideUnlinked(els.hideUnlinked.checked);
+  els.hideUnlinked.onchange = () => view.setHideUnlinked(els.hideUnlinked.checked);
   status(`${label}: ${graph.nodes.length} artists, ${graph.edges.length} candidate links${note}`, 'ok');
 }
 

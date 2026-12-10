@@ -17,6 +17,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #drop input{display:none}
 .slider{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);margin-left:auto}
 .slider input{width:170px;accent-color:var(--accent)}
+.slider .check{display:flex;align-items:center;gap:6px;cursor:pointer}
+.slider .check input{width:auto;margin:0}
 #threshold-val{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums;width:2.6em}
 #status{flex-basis:100%;font-size:13px;color:var(--muted);margin-top:-4px;min-height:1.5em}
 #status[data-kind=error]{color:var(--err)}
@@ -47,6 +49,7 @@ main{position:relative;overflow:hidden}
 .node .name{fill:var(--ink);font-size:16px;font-weight:700;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:5px}
 /* the one way the background is muted, for hover and for an open artist alike */
 .node.muted{opacity:.18}
+.node.hidden{display:none}
 /* rarity frames (STYLE.FRAMES): each tier adds detail, not just colour */
 .frame .metal{stroke:#00000080;stroke-width:1px}
 .frame .bevel{fill:none;stroke:#ffffffb0;stroke-width:1px}

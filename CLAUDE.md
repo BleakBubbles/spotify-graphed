@@ -106,7 +106,7 @@ weight     = similarity^0.7 × √groundwork × √recency          (0..1)
 
 ## Settled design decisions (don't undo without asking Max)
 
-1. **Threshold slider** hides links below a minimum confidence (default 0.25). It **never moves artists**.
+1. **Threshold slider** hides links below a minimum confidence (default 0.25). It **never moves artists**. A **"Hide unlinked artists"** checkbox (off by default) hides artists with no link at the current threshold (`.node.hidden`, `setHideUnlinked`); the rest stay put, and an open artist that loses its last link closes.
 2. **Absolute encoding:** every link is the same neutral grey (`STYLE.EDGE_COLOR`); line opacity *and* thickness come straight from the weight, using a gentle curve `w^0.6`, an **opacity floor of 0.15** and a minimum width of 0.8 px. Max explicitly rejected rescaling opacity to the range left visible by the slider. His reasoning: the weight means confidence, so a faint line should always mean "low confidence", wherever the slider is.
 3. **No hard cap on links per artist.** Fading plus the slider handle clutter instead.
 4. **No text labels on links** for now. ("built on" was dropped.) The hover tooltip with the breakdown is fine.
