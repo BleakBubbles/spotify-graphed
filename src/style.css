@@ -49,7 +49,11 @@ main{position:relative;overflow:hidden}
 .node .shadow{pointer-events:none;transform-box:fill-box;transform-origin:center;transition:transform .15s ease-out}
 .node:not(.calm):hover .shadow,.node.expanded .shadow{transform:translateY(6px) scale(1.1)}
 .node.off .glint{animation-play-state:paused}
-.node:not(.calm):hover .ring,.node.expanded .ring{stroke:var(--ink);stroke-width:3px}
+/* hover intent: the fan waits 30 ms before starting (sweeping across the graph doesn't ripple every stack) and
+   50 ms before folding back (skimming the edge doesn't flicker); a transition uses the delay of the state it goes to */
+.node .back,.node .stack,.node .shadow{transition-delay:50ms}
+.node:not(.calm):hover .back,.node:not(.calm):hover .stack,.node:not(.calm):hover .shadow{transition-delay:30ms}
+.node.expanded .ring{stroke:var(--ink);stroke-width:3px}
 .node .name{fill:var(--ink);font-size:16px;font-weight:700;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:5px}
 /* the one way the background is muted, for hover and for an open artist alike */
 .node.muted{opacity:.18}
@@ -86,16 +90,20 @@ main{position:relative;overflow:hidden}
 .more text{fill:var(--muted);font-size:13px;font-weight:700;text-anchor:middle}
 .song-marker line{stroke:var(--ink);stroke-opacity:.5;stroke-dasharray:3 4}
 .song-marker text{fill:var(--ink);font-size:12px;font-weight:700;text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
-#tip{position:absolute;left:0;top:0;max-width:340px;background:var(--card);border-radius:12px;padding:12px 14px;font-size:12.5px;pointer-events:none;box-shadow:0 16px 32px #000c;z-index:2}
-#tip b{display:block;font-size:16px;font-weight:900;letter-spacing:-.02em;margin-bottom:6px}
-#tip .row{display:flex;justify-content:space-between;gap:16px;padding:2px 0}
-#tip .row span:first-child{color:var(--muted)}
-#tip .row span:last-child{text-align:right}
-#tip .row.strong span{color:var(--ink);font-weight:700}
-#tip small{color:var(--muted)}
-#tip .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-#tip .tags i{font-style:normal;background:#333;border-radius:500px;padding:1px 9px;color:var(--ink)}
-#tip .hint{margin-top:6px;color:var(--muted);font-size:11.5px}
+.pop{position:absolute;left:0;top:0;max-width:340px;background:var(--card);border-radius:12px;padding:12px 14px;font-size:12.5px;pointer-events:none;box-shadow:0 16px 32px #000c;z-index:2}
+.pop b{display:block;font-size:16px;font-weight:900;letter-spacing:-.02em;margin-bottom:6px}
+.pop .badge{display:inline-block;vertical-align:3px;margin-left:6px;padding:1px 8px;border-radius:500px;font-size:11px;font-weight:800;letter-spacing:.02em;background:#333;color:var(--muted)} /* common: no frame, plain grey */
+.pop .row{display:flex;justify-content:space-between;gap:16px;padding:2px 0}
+.pop .row span:first-child{color:var(--muted)}
+.pop .row span:last-child{text-align:right}
+.pop .row.strong span{color:var(--ink);font-weight:700}
+.pop small{color:var(--muted)}
+.pop .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.pop .tags i{font-style:normal;background:#333;border-radius:500px;padding:1px 9px;color:var(--ink)}
+.pop .hint{margin-top:6px;color:var(--muted);font-size:11.5px}
+#details{width:260px;max-width:none;transform-origin:0 0;pointer-events:auto;opacity:0;transition:opacity .15s ease-out}
+#details.shown{opacity:1;transition-delay:.12s}
+#details[hidden]{display:none}
 #empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--muted);padding:24px;background:var(--bg)}
 #empty[hidden]{display:none}
 #empty h2{color:var(--ink);font-size:clamp(40px,8vw,88px);font-weight:900;line-height:.95;margin:0 0 20px;letter-spacing:-.05em}

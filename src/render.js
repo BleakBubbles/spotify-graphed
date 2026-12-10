@@ -233,15 +233,20 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     tipEl.style.transform = `translate(${Math.max(4, x)}px,${Math.max(4, y)}px)`;
   };
   const hideTip = () => { tipEl.hidden = true; };
+  // the open artist's details: a card on the side of the artist away from its songs (placed in redraw)
+  const panel = tipEl.parentNode.appendChild(Object.assign(document.createElement('div'), { id: 'details', className: 'pop', hidden: true }));
 
-  const nodeTip = n => `<b>${esc(n.name)}</b>
+  const tierName = t => t[0].toUpperCase() + t.slice(1);
+  // with frames on, the tier is a badge in the frame's metal beside the name; with them off, a plain row
+  const title = n => `<b>${esc(n.name)}${n.rarity && showFrames ? ` <span class="badge" ${STYLE.FRAMES[n.rarity] ? `style="background:${STYLE.FRAMES[n.rarity].metal[1]};color:${STYLE.FRAMES[n.rarity].metal[2]}"` : ''}>${tierName(n.rarity)}</span>` : ''}</b>`;
+  const details = n => `${title(n)}
     <div class="row"><span>First listen</span><span>${fmtDate(new Date(n.first))}</span></div>
     <div class="row"><span>First song</span><span>${esc(n.firstTrack)}${wayInAlbum(n) ? ` <small>(${esc(wayInAlbum(n).name)})</small>` : ''}</span></div>
     <div class="row"><span>Your plays</span><span>${n.plays.toLocaleString()}</span></div>
     <div class="row"><span>ListenBrainz listeners</span><span>${n.listeners ? n.listeners.toLocaleString() : '—'}</span></div>
-    ${n.rarity ? `<div class="row"><span>Rarity</span><span>${n.rarity[0].toUpperCase() + n.rarity.slice(1)}</span></div>` : ''}
+    ${n.rarity && !showFrames ? `<div class="row"><span>Rarity</span><span>${tierName(n.rarity)}</span></div>` : ''}
     <div class="tags">${n.tags.slice(0, 5).map(t => `<i>${esc(t)}</i>`).join('')}</div>
-    <div class="hint">Click to show songs${credit(n) ? ` · ${credit(n)}` : ''}</div>`;
+    ${credit(n) ? `<div class="hint">${credit(n)}</div>` : ''}`;
 
   const edgeTip = e => `<b>${esc(e.s.name)} → ${esc(e.t.name)}</b>
     <div class="row"><span>${esc(e.s.name)}'s first song</span><span>${esc(e.s.firstTrack)}</span></div>
@@ -272,8 +277,9 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     styleEdges();
     return vis.length;
   }
-  // hovering an artist, or opening it, picks out its links and mutes the rest; an open artist wins over hover
-  const focusId = () => open?.n.id ?? hovered;
+  // opening an artist (click) picks out its links and mutes the rest; hover only lifts and fans the stack, so
+  // the click is what reveals the path
+  const focusId = () => open?.n.id;
   const styleEdges = () => {
     const focus = focusId(), touches = e => e.source === focus || e.target === focus;
     edgeSel.classed('muted', e => !!focus && !touches(e));
@@ -287,8 +293,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   const nodeSel = gNodes.selectAll('g').data(nodes, n => n.id).join('g').attr('class', 'node')
     .attr('transform', n => `translate(${n.x},${n.y})`)
     .on('mouseenter', (ev, n) => { hovered = n.id; styleEdges(); styleNodes(); })
-    .on('mousemove', function (ev, n) { if (!this.classList.contains('calm')) showTip(ev, nodeTip(n)); })
-    .on('mouseleave', function () { hovered = null; this.classList.remove('calm'); hideTip(); styleEdges(); styleNodes(); })
+    .on('mouseleave', function () { hovered = null; this.classList.remove('calm'); styleEdges(); styleNodes(); })
     .on('click', function (ev, n) {
       hideTip();
       // closing it by clicking it leaves the graph as a click outside would: no hover focus until the pointer leaves
@@ -441,6 +446,8 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     marker = null; hideTip();
     if (open) nodeSel.filter(x => x === open.n).classed('flown', true); // its back cards are now the flying ones
     svg.classed('flyout-open', !!open);
+    panel.hidden = !open; panel.classList.remove('shown');
+    if (open) { panel.innerHTML = details(open.n); requestAnimationFrame(() => panel.classList.add('shown')); }
     drawFlyout(); styleEdges(); styleNodes(); redraw();
   }
 
@@ -545,6 +552,11 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
       gMarker.append('line').attr('x1', x).attr('x2', x).attr('y1', 0).attr('y2', H - 32);
       gMarker.append('text').attr('x', x).attr('y', H - 40).text(fmtDate(new Date(marker)));
     }
+    if (open) { // on the other side of the artist from its songs, centred on it; part of the graph, so it zooms too
+      const n = open.n, k = transform.k, gap = 16, down = open.at(0)[1] > 0, h = panel.offsetHeight;
+      const y = down ? n.y - R - peek(n) - gap - h : n.y + R + 34 + gap; // above the stack, or below the name
+      panel.style.transform = `translate(${transform.applyX(n.x) - panel.offsetWidth * k / 2}px,${transform.applyY(y)}px) scale(${k})`;
+    }
     gAxis.attr('transform', `translate(0,${H - 32})`)
       .call(d3.axisBottom(transform.rescaleX(layout.x)).ticks(Math.max(2, Math.floor(W / 110))).tickSizeOuter(0));
   }
@@ -582,6 +594,6 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     fit,
     home,
     edgeCount: count,
-    destroy() { ro.disconnect(); window.removeEventListener('keydown', onKey); },
+    destroy() { ro.disconnect(); window.removeEventListener('keydown', onKey); panel.remove(); },
   };
 }
