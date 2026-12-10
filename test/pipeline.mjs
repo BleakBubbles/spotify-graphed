@@ -46,7 +46,9 @@ console.log('routing ok');
   console.log('lane order ok:', g3.lanes.join(' > '));
 }
 
-// album stack: the way-in album on top, then the most-played others; account-data export gets no albums
+// stack and song flyout
+import { flyoutSongs, stackAlbums, STYLE } from '../src/render.js';
+// the way-in song's album on top, then the albums of the songs behind it; account-data export gets no albums
 {
   const rec = (ts, track, album, id) => ({ ts, ms_played: 60000, master_metadata_track_name: track,
     master_metadata_album_artist_name: 'A', master_metadata_album_album_name: album, spotify_track_uri: `spotify:track:${id}` });
@@ -54,12 +56,26 @@ console.log('routing ok');
     rec('2020-01-01T00:00:00Z', 't1', 'Debut', 'a'.repeat(22)),
     ...Array.from({ length: 5 }, (_, i) => rec(`2020-02-0${i + 1}T00:00:00Z`, 't2', 'Big One', 'b'.repeat(22))),
     ...Array.from({ length: 3 }, (_, i) => rec(`2020-03-0${i + 1}T00:00:00Z`, 't3', 'Middle', 'c'.repeat(22))),
-    rec('2020-04-01T00:00:00Z', 't4', 'Rare', 'd'.repeat(22)),
+    rec('2020-04-01T00:00:00Z', 't4', 'Big One', 'd'.repeat(22)),
   ]);
   const A = buildArtists(plays).get('A');
-  assert.deepEqual(A.stack.map(al => al.name), ['Debut', 'Big One', 'Middle']);
-  assert.equal(A.stack[1].uri, 'spotify:track:' + 'b'.repeat(22));
+  assert.deepEqual(stackAlbums(A).map(al => al.name), ['Debut', 'Big One', 'Middle', 'Big One']);
+  assert.equal(stackAlbums(A)[1].uri, 'spotify:track:' + 'b'.repeat(22));
   const old = buildArtists(parsePlays([{ endTime: '2020-01-01 10:00', msPlayed: 60000, trackName: 't', artistName: 'B' }])).get('B');
-  assert.deepEqual(old.stack, []);
-  console.log('album stack ok');
+  assert.deepEqual(stackAlbums(old).filter(Boolean), []);
+  console.log('stack ok');
+}
+
+// the cards behind the way-in song: other top songs by plays, in first-listen order; "+N more" takes the last card
+{
+  const D = 864e5, track = (name, first, plays) => [name, { name, first, plays, album: null }];
+  const n = { firstTrack: 'a', tracks: new Map([track('a', 0, 5), track('b', 10 * D, 9), track('c', 20 * D, 1),
+    track('d', 400 * D, 7), track('e', 410 * D, 3)]) };
+  const fly = flyoutSongs(n, { ...STYLE, SONGS_SHOWN: 3 }); // 4 other songs, 3 cards: 2 songs + "+2 more"
+  assert.deepEqual(fly.tiles.map(t => t.s.name), ['b', 'd'], 'top 2 by plays, way-in excluded, by first listen');
+  assert.deepEqual(fly.tiles.map(t => t.gap), [null, '13 mo later'], 'first gap measured from the way-in song');
+  assert.deepEqual(fly.more.map(s => s.name), ['e', 'c'], 'rest, most played first');
+  const all = flyoutSongs(n, { ...STYLE, SONGS_SHOWN: 4 });
+  assert.deepEqual([all.tiles.length, all.more.length], [4, 0], 'exactly enough cards: no "more"');
+  console.log('song flyout ok');
 }

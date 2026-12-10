@@ -113,9 +113,9 @@ export function demoData() {
   return { records, enrich };
 }
 
-/** Generated placeholder covers for the demo's made-up albums (deterministic per album). */
+/** Generated placeholder covers for all the demo's made-up albums (deterministic per album). */
 export function addDemoCovers(artists) {
-  for (const a of artists) for (const al of a.stack ?? []) {
+  for (const a of artists) for (const al of a.albums.values()) {
     let h = 0;
     for (const c of a.name + al.name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
     const hue = h % 360, shape = h % 3;

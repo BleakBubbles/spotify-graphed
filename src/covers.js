@@ -1,6 +1,7 @@
 // Album covers from Spotify's oEmbed endpoint: no key, and browsers may call it (CORS).
-// One call per album in an artist's stack, using any track URI from that album, so it needs
-// the extended export (which has spotify_track_uri). Cached in localStorage per track ID.
+// One call per album, using any track URI from that album, so it needs the extended export
+// (which has spotify_track_uri). Called at build time for the albums of every card in every
+// artist's stack (its way-in song and the songs that fly out). Cached in localStorage per track ID.
 
 const OEMBED = 'https://open.spotify.com/oembed?url=';
 const CACHE = 'dg:cover:v1:';
@@ -12,12 +13,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 function cacheGet(k) { try { const v = localStorage.getItem(CACHE + k); return v ? JSON.parse(v) : null; } catch { return null; } }
 function cacheSet(k, v) { try { localStorage.setItem(CACHE + k, JSON.stringify(v)); } catch { /* full or blocked */ } }
 
-/** Sets `cover` (an image URL, or null) on every album in the artists' stacks that doesn't have one yet. */
-export async function fetchCovers(artists, onProgress = () => {}) {
-  const albums = artists.flatMap(a => a.stack ?? []).filter(al => !al.cover && TRACK.test(al.uri ?? ''));
+/**
+ * Sets `cover` on each album not looked up yet (no `cover` field): an image URL, or null when
+ * Spotify has none. Albums whose lookup failed stay without the field and are tried again later.
+ */
+export async function fetchCovers(albums, onProgress = () => {}) {
+  const todo = [...new Set(albums)].filter(al => al.cover === undefined && TRACK.test(al.uri ?? ''));
   let last = 0;
-  for (const [i, al] of albums.entries()) {
-    onProgress(i + 1, albums.length);
+  for (const [i, al] of todo.entries()) {
+    onProgress(i + 1, todo.length);
     const id = al.uri.match(TRACK)[1];
     let hit = cacheGet(id);
     if (!hit) {

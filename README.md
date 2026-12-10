@@ -33,14 +33,14 @@ To try the function locally: `npm run build`, then `npx wrangler pages dev dist`
 
 | File | Job |
 |---|---|
-| `src/parse.js` | Reads both export formats, drops plays under 30 s (skips), builds per-artist stats: first listen, first song, all play times, per-song stats, album stack |
+| `src/parse.js` | Reads both export formats, drops plays under 30 s (skips), builds per-artist stats: first listen, first song, all play times, per-song and per-album stats |
 | `src/covers.js` | Album covers via Spotify oEmbed (no key), cached |
 | `src/metabrainz.js` | Data source (no key needed): MusicBrainz search for MBID and genre tags, ListenBrainz Labs similar artists, ListenBrainz popularity for listener counts, Wikidata for artist portraits (Wikimedia Commons photos), then fanart.tv for the rest if you set a key. Rate-limited and cached |
 | `src/lastfm.js` | Drop-in alternative source, not used. Needs a key from a Last.fm Pro account since Dec 1, 2026. Swap the import in `main.js` to use it |
 | `src/names.js` | Name normalization and junk-tag list |
 | `src/graph.js` | Builds links and their weights. All tunables are in `PARAMS` |
 | `src/layout.js` | One-time layout: x = first listen, y = force simulation (genre lanes and strong same-genre links). Tunables in `LAYOUT` |
-| `src/render.js` | SVG drawing: endless grid, portraits, orthogonal links, zoom, slider, hover, song expansion. Tunables in `STYLE` |
+| `src/render.js` | SVG drawing: endless grid, portraits, orthogonal links, zoom, slider, hover, song flyout. Tunables in `STYLE` |
 | `src/demo.js` | Synthetic listener and fake enrichment data |
 
 ### Link weight (confidence)
@@ -59,12 +59,12 @@ The similar-artist score is ListenBrainz's session-based score, scaled so each a
 ### Display rules
 
 - **Slider:** hides links below the confidence threshold. It never moves artists.
-- **Artists:** stacks of album covers (from Spotify's embed service, no key). The top cover is the album of the first song you heard by them; their next most-played albums peek out behind to the right. Without covers, an artist photo (Wikidata, fanart.tv) or initials stand in. The view opens close up at your first artist; **Show everything** zooms out to the whole graph.
+- **Artists:** stacks of cover cards (from Spotify's embed service, no key). The top card is the album of the first song you heard by them; behind it sit their top songs, which fan up when you hover. Without covers, an artist photo (Wikidata, fanart.tv) or initials stand in. The view opens close up at your first artist; **Show everything** zooms out to the whole graph.
 - **Links:** one neutral grey, routed at right angles with rounded corners. Thickness and opacity are set from the absolute weight on a gentle curve (`w^0.6`), with an opacity floor of 0.15 and a minimum width of 0.8 px.
 - **Genre lanes:** one per top genre, ordered top to bottom by when you first heard that genre. Smaller genres share "other", and artists with no tags go in "untagged" at the bottom.
 - **Layout:** only high-confidence links (≥ 0.35, top 3 incoming per artist, same lane) act as springs. Cross-genre links are drawn but don't pull artists out of their lanes.
 - **Hover an artist:** its links go to full opacity and everything else dims.
-- **Click an artist:** expands its top 20 songs as dots at each song's first play. The ringed dot is the first song.
+- **Click an artist:** the cards behind it fly out of the stack, in a straight column up or down (whichever side has more room), in the order you first heard them: up to 5, or 4 plus "+N more". The view doesn't move; pan to see cards past the edge. The artist and its links stay as they are; everything else dims, as on hover. The artist card itself is the song you found them through; hover a song to see its real date on the time axis. Click outside, click the artist again or press Esc to close.
 
 ## Not done yet
 

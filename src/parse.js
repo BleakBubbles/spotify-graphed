@@ -6,7 +6,6 @@
 //  - Account data (StreamingHistory_music_*.json): endTime, msPlayed, trackName, artistName
 
 export const MIN_MS_PLAYED = 30_000; // plays shorter than this are treated as skips
-export const STACK_SIZE = 3;         // albums shown in an artist's cover stack
 
 export function normalizeRecord(r) {
   if ('master_metadata_album_artist_name' in r || 'ts' in r) {
@@ -45,10 +44,7 @@ export function parsePlays(records, minMs = MIN_MS_PLAYED) {
   return plays;
 }
 
-/**
- * Builds per-artist stats from sorted plays. Each artist also gets `stack`: up to STACK_SIZE
- * albums, the album of its first song (the way in) on top, then its most-played other albums.
- */
+/** Builds per-artist stats from sorted plays: first listen and first song, plays, per-song and per-album stats. */
 export function buildArtists(plays) {
   const artists = new Map();
   for (const p of plays) {
@@ -64,17 +60,13 @@ export function buildArtists(plays) {
     s.plays++;
     if (p.album) {
       let al = a.albums.get(p.album);
-      if (!al) a.albums.set(p.album, (al = { name: p.album, first: p.t, plays: 0, uri: p.uri, cover: null }));
+      if (!al) a.albums.set(p.album, (al = { name: p.album, first: p.t, plays: 0, uri: p.uri })); // `cover` is added by covers.js
       al.plays++;
       al.uri ??= p.uri; // any track from the album will do for looking up its cover
     }
   }
   for (const a of artists.values()) {
     a.plays = a.times.length;
-    const wayIn = a.tracks.get(a.firstTrack).album;
-    a.stack = [...a.albums.values()]
-      .sort((x, y) => (y.name === wayIn) - (x.name === wayIn) || y.plays - x.plays)
-      .slice(0, STACK_SIZE);
   }
   return artists;
 }

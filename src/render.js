@@ -14,19 +14,49 @@ export const STYLE = {
   EDGE_COLOR: '#d9d9d9', // one neutral tone for every edge
   ELBOW: 24,           // corner radius of edge bends, world px
   PORTRAITS_ACROSS: 7, // the default view is about this many portraits wide
-  STACK_OFFSET: 12,    // how far each album behind the top one peeks out to the right (world px)
-  SONGS_SHOWN: 20,
+  STACK_OFFSET: 4,     // how far each card behind the top one peeks out above it (world px)
+  STACK_SPREAD: 10,    // ...and how far on hover, when the stack fans up to say "this opens"
+  SONGS_SHOWN: 5,      // cards in an opened artist's song column; with more songs than that, the last is "+N more"
+  SONG_STEP: 196,      // card centre to card centre along the flyout path: a card (LAYOUT.PORTRAIT), its name and date, and a gap
+  GAP_DAYS: 90,        // a longer gap between two songs' first plays gets a "7 mo later" note
 };
 
 const fmtDate = d3.utcFormat('%b %-d, %Y');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-// The artist's picture: the cover of the album it was discovered through, else an artist photo
-const picture = n => n.stack?.[0]?.cover ?? n.image ?? null;
+// The album of the artist's first song (the way in): the top card of its stack
+const wayInAlbum = n => n.albums?.get(n.tracks?.get(n.firstTrack)?.album);
+// The artist's picture: that album's cover, else an artist photo
+const picture = n => wayInAlbum(n)?.cover ?? n.image ?? null;
 const credit = n => {
   const p = picture(n);
   if (!p || p.startsWith('data:')) return '';
   return /spotifycdn\.com|scdn\.co/.test(p) ? 'Cover: Spotify' : p.includes('fanart.tv') ? 'Photo: fanart.tv' : 'Photo: Wikimedia Commons';
 };
+const fmtShort = d3.utcFormat("%b '%y");
+const gapText = days => { const m = Math.round(days / 30.44); return m >= 24 ? `${Math.round(m / 12)} yr later` : `${m} mo later`; };
+const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+/**
+ * The cards behind an artist's top card (its way-in song), which fly out into a column when it opens:
+ * its other top songs by plays, in first-listen order, at most SONGS_SHOWN cards. When the artist has
+ * more songs than that, the last card is "+N more" (not in the stack) and `more` holds the rest, most
+ * played first. A long gap since the previous song (the way-in song, for the first card) gets a note.
+ */
+export function flyoutSongs(n, S = STYLE) {
+  const wayIn = n.tracks.get(n.firstTrack);
+  const all = [...n.tracks.values()].filter(s => s !== wayIn).sort((a, b) => b.plays - a.plays);
+  const shown = all.length > S.SONGS_SHOWN ? S.SONGS_SHOWN - 1 : S.SONGS_SHOWN;
+  const songs = all.slice(0, shown).sort((a, b) => a.first - b.first);
+  const tiles = songs.map((s, i) => {
+    const prev = i ? songs[i - 1] : wayIn, days = prev ? (s.first - prev.first) / 864e5 : 0;
+    return { s, gap: days > S.GAP_DAYS ? gapText(days) : null, album: n.albums?.get(s.album) };
+  });
+  return { tiles, more: all.slice(songs.length) };
+}
+
+/** Every album whose cover an artist's stack shows, top card first (may hold undefined: no album info). */
+export const stackAlbums = n => [wayInAlbum(n), ...flyoutSongs(n).tiles.map(t => t.album)];
+
 const initials = name => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => [...w][0]).join('').toUpperCase();
 
 /** SVG path through orthogonal points [[x,y],...], each bend rounded to radius r. */
@@ -67,7 +97,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   // --- endless grid: a pattern on a full-screen rect, moved with the zoom; lines on multiples of G
   const defs = svg.append('defs');
   // the shadow a cover casts onto the one behind it: dark at the cover's edge, fading out
-  const cast = defs.append('linearGradient').attr('id', 'cast-shadow');
+  const cast = defs.append('linearGradient').attr('id', 'cast-shadow').attr('x1', 0).attr('y1', 1).attr('x2', 0).attr('y2', 0);
   cast.append('stop').attr('offset', 0).attr('stop-color', '#000').attr('stop-opacity', 0.6);
   cast.append('stop').attr('offset', 1).attr('stop-color', '#000').attr('stop-opacity', 0);
   const pattern = defs.append('pattern').attr('id', 'grid').attr('patternUnits', 'userSpaceOnUse')
@@ -77,13 +107,16 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
 
   const gWorld = svg.append('g');
   const gEdges = gWorld.append('g').attr('fill', 'none');
-  const gSongs = gWorld.append('g');
   const gNodes = gWorld.append('g');
+  const gSongs = gWorld.append('g'); // an opened artist's songs float above everything
+  const gMarker = svg.append('g').attr('class', 'song-marker');
   const gAxis = svg.append('g').attr('class', 'axis');
   const gLaneLabels = svg.append('g').attr('class', 'lane-labels');
 
   let threshold = 0.25, transform = d3.zoomIdentity, hovered = null;
-  const expanded = new Set();
+  let open = null;   // { n, ...geometry }: the artist whose songs are flown out, and where they go (placeFlyout)
+  let marker = null; // first play of the hovered song tile, marked on the time axis
+  const DUR = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220;
 
   // --- tooltip
   const showTip = (ev, html) => {
@@ -98,11 +131,11 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
 
   const nodeTip = n => `<b>${esc(n.name)}</b>
     <div class="row"><span>First listen</span><span>${fmtDate(new Date(n.first))}</span></div>
-    <div class="row"><span>First song</span><span>${esc(n.firstTrack)}${n.stack?.[0] ? ` <small>(${esc(n.stack[0].name)})</small>` : ''}</span></div>
+    <div class="row"><span>First song</span><span>${esc(n.firstTrack)}${wayInAlbum(n) ? ` <small>(${esc(wayInAlbum(n).name)})</small>` : ''}</span></div>
     <div class="row"><span>Your plays</span><span>${n.plays.toLocaleString()}</span></div>
     <div class="row"><span>ListenBrainz listeners</span><span>${n.listeners ? n.listeners.toLocaleString() : '—'}</span></div>
     <div class="tags">${n.tags.slice(0, 5).map(t => `<i>${esc(t)}</i>`).join('')}</div>
-    <div class="hint">Click to ${expanded.has(n.id) ? 'collapse' : 'expand'} songs${credit(n) ? ` · ${credit(n)}` : ''}</div>`;
+    <div class="hint">Click to show songs${credit(n) ? ` · ${credit(n)}` : ''}</div>`;
 
   const edgeTip = e => `<b>${esc(e.s.name)} → ${esc(e.t.name)}</b>
     <div class="row"><span>${esc(e.s.name)}'s first song</span><span>${esc(e.s.firstTrack)}</span></div>
@@ -133,26 +166,38 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     styleEdges();
     return vis.length;
   }
-  const styleEdges = () => edgeSel.select('.line').attr('stroke-opacity', e => {
-    const base = Math.max(STYLE.MIN_OPACITY, f(e.weight));
-    if (!hovered) return base;
-    return e.source === hovered || e.target === hovered ? 1 : 0.04;
-  });
+  // hovering an artist, or opening it, picks out its links and mutes the rest; an open artist wins over hover
+  const focusId = () => open?.n.id ?? hovered;
+  const styleEdges = () => {
+    const focus = focusId(), touches = e => e.source === focus || e.target === focus;
+    edgeSel.classed('muted', e => !!focus && !touches(e));
+    edgeSel.select('.line').attr('stroke-opacity', e =>
+      !focus ? Math.max(STYLE.MIN_OPACITY, f(e.weight)) : touches(e) ? 1 : 0.04);
+  };
 
-  // --- nodes: a stack of album covers (the album you found the artist through on top), initials
-  // underneath (shown when there's no picture or it fails to load), name below
+  // --- nodes: a stack of song cards (the way-in song's album cover on top), initials underneath
+  // (shown when there's no picture or it fails to load), name below
+  const backsOf = new Map(nodes.map(n => [n, flyoutSongs(n).tiles])); // the cards behind the top one
+  svg.style('--off', `${STYLE.STACK_OFFSET}px`).style('--spread', `${STYLE.STACK_SPREAD}px`); // for the CSS fan-out
   const nodeSel = gNodes.selectAll('g').data(nodes, n => n.id).join('g').attr('class', 'node')
     .attr('transform', n => `translate(${n.x},${n.y})`)
     .on('mouseenter', (ev, n) => { hovered = n.id; styleEdges(); styleNodes(); })
-    .on('mousemove', (ev, n) => showTip(ev, nodeTip(n)))
-    .on('mouseleave', () => { hovered = null; hideTip(); styleEdges(); styleNodes(); })
-    .on('click', (ev, n) => {
-      expanded.has(n.id) ? expanded.delete(n.id) : expanded.add(n.id);
-      drawSongs(); showTip(ev, nodeTip(n));
+    .on('mousemove', function (ev, n) { if (!this.classList.contains('calm')) showTip(ev, nodeTip(n)); })
+    .on('mouseleave', function () { hovered = null; this.classList.remove('calm'); hideTip(); styleEdges(); styleNodes(); })
+    .on('click', function (ev, n) {
+      hideTip();
+      // closing it by clicking it leaves the graph as a click outside would: no hover focus until the pointer leaves
+      if (open?.n === n) { hovered = null; this.classList.add('calm'); }
+      toggleFlyout(n);
     });
+  // one fixed hit area from the top of the fanned-out stack to below the name: the stack lifting and
+  // fanning on hover can't move it out from under the pointer, and the gap between card and name counts
+  const fanned = n => backsOf.get(n).length * STYLE.STACK_SPREAD + 6;
+  nodeSel.append('rect').attr('class', 'hit').attr('x', -R).attr('width', P)
+    .attr('y', n => -R - fanned(n)).attr('height', n => P + fanned(n) + 32);
   const shape = `M${-R},${-R}h${P}v${P}h${-P}Z`; // square cover; images crop to their own box (slice)
-  const addImage = (sel, href) => sel.append('image')
-    .attr('href', href).attr('x', -R).attr('y', -R).attr('width', P).attr('height', P)
+  const addImage = (sel, href, half = R, before = null) => sel.insert('image', before)
+    .attr('href', href).attr('x', -half).attr('y', -half).attr('width', 2 * half).attr('height', 2 * half)
     .attr('preserveAspectRatio', 'xMidYMid slice')
     .on('error', function () {
       // fanart.tv preview missing -> try the full-size image once; anything else -> plain card / initials
@@ -160,57 +205,129 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
       if (h.includes('assets.fanart.tv/preview/')) this.setAttribute('href', h.replace('/preview/', '/fanart/'));
       else this.remove();
     });
-  // the covers go in their own group, so the stack can lift on hover (CSS) while the name stays put
+  // the cards go in their own group, so the stack can lift on hover (CSS) while the name stays put.
+  // Behind the top card sit the songs that fly out when it opens, furthest first, STACK_OFFSET apart;
+  // on hover they fan up to STACK_SPREAD one after another (CSS, by --k). Each card in front casts a
+  // narrow shadow onto the one behind, just above its own top edge.
+  const castShadow = sel => sel.append('rect').attr('class', 'cast').attr('fill', 'url(#cast-shadow)')
+    .attr('x', -R).attr('y', -R - STYLE.STACK_OFFSET).attr('width', P).attr('height', STYLE.STACK_OFFSET);
   const stackSel = nodeSel.append('g').attr('class', 'stack');
-  const off = STYLE.STACK_OFFSET;
-  // the other albums peek out behind, furthest first; each card in front casts a narrow shadow onto the next
   stackSel.each(function (n) {
-    const backs = (n.stack ?? []).slice(1);
+    const backs = backsOf.get(n);
     for (let k = backs.length; k >= 1; k--) {
-      const card = d3.select(this).append('g').attr('class', 'back').attr('transform', `translate(${k * off},0)`);
+      const card = d3.select(this).append('g').attr('class', 'back').style('--k', k);
+      if (k < backs.length) castShadow(card);
       card.append('path').attr('class', 'disc').attr('d', shape);
-      if (backs[k - 1].cover) addImage(card, backs[k - 1].cover);
-      d3.select(this).append('rect').attr('class', 'cast').attr('fill', 'url(#cast-shadow)')
-        .attr('x', R + (k - 1) * off).attr('y', -R).attr('width', Math.min(8, off)).attr('height', P);
+      if (backs[k - 1].album?.cover) addImage(card, backs[k - 1].album.cover);
     }
   });
-  stackSel.append('path').attr('class', 'disc').attr('d', shape);
-  stackSel.append('text').attr('class', 'initials').attr('dy', '0.35em').text(n => initials(n.name));
-  stackSel.filter(n => picture(n)).each(function (n) { addImage(d3.select(this), picture(n)); });
-  stackSel.append('path').attr('class', 'ring').attr('d', shape);
+  const topSel = stackSel.append('g').attr('class', 'top');
+  topSel.filter(n => backsOf.get(n).length).call(castShadow);
+  topSel.append('path').attr('class', 'disc').attr('d', shape);
+  topSel.append('text').attr('class', 'initials').attr('dy', '0.35em').text(n => initials(n.name));
+  topSel.filter(n => picture(n)).each(function (n) { addImage(d3.select(this), picture(n)); });
+  topSel.append('path').attr('class', 'ring').attr('d', shape);
   nodeSel.append('text').attr('class', 'name').attr('y', R + 24).text(n => n.name);
 
-  const neighbours = id => new Set(edges.filter(e => e.weight >= threshold && (e.source === id || e.target === id))
-    .flatMap(e => [e.source, e.target]));
+  const neighbours = id => new Set([id, ...edges.filter(e => e.weight >= threshold && (e.source === id || e.target === id))
+    .flatMap(e => [e.source, e.target])]);
   function styleNodes() {
-    const near = hovered ? neighbours(hovered) : null;
-    nodeSel.classed('dim', n => near && !near.has(n.id)).classed('expanded', n => expanded.has(n.id));
+    const focus = focusId(), near = focus ? neighbours(focus) : null;
+    nodeSel.classed('muted', n => !!near && !near.has(n.id)).classed('expanded', n => n === open?.n);
   }
 
-  // --- songs (expanded artists): dots on a line under the artist, at each song's first play
-  function drawSongs() {
-    const rows = nodes.filter(n => expanded.has(n.id)).map(n => {
-      const songs = [...n.tracks.values()].sort((a, b) => b.plays - a.plays).slice(0, STYLE.SONGS_SHOWN)
-        .sort((a, b) => a.first - b.first);
-      return { n, songs, y: n.y + R + 48 };
+  // --- song flyout: clicking an artist flies the cards behind its top card out of the stack, in a
+  // straight column up or down (whichever side of the screen has more room). The view never moves;
+  // cards past the screen edge are there to pan to. The artist, its links and the artists they reach
+  // stay as they are; the rest is muted (and ignores the pointer, so a click on it lands on the
+  // background). Click outside, click the artist again or press Esc to close.
+  const onKey = ev => { if (ev.key === 'Escape' && open) toggleFlyout(null); };
+  window.addEventListener('keydown', onKey);
+  // d3.zoom swallows the click that ends a pan, so this only sees real clicks
+  svg.on('click', ev => { if (open && !ev.target.closest('.node,.tile,.more')) toggleFlyout(null); });
+
+  // up or down, whichever side of the screen has more room; card i's position relative to the artist
+  function placeFlyout(n) {
+    const sy = transform.applyY(n.y), dy = svgEl.clientHeight - 40 - sy >= sy ? 1 : -1;
+    return { n, at: i => [0, dy * (i + 1) * STYLE.SONG_STEP] };
+  }
+
+  function toggleFlyout(n) {
+    open = n && n !== open?.n ? placeFlyout(n) : null;
+    marker = null; hideTip();
+    if (open) nodeSel.filter(x => x === open.n).classed('flown', true); // its back cards are now the flying ones
+    svg.classed('flyout-open', !!open);
+    drawFlyout(); styleEdges(); styleNodes(); redraw();
+  }
+
+  const songTip = (n, t) => `<b>${esc(t.s.name)}</b>
+    <div class="row"><span>Artist</span><span>${esc(n.name)}</span></div>
+    ${t.s.album ? `<div class="row"><span>Album</span><span>${esc(t.s.album)}</span></div>` : ''}
+    <div class="row"><span>First play</span><span>${fmtDate(new Date(t.s.first))}</span></div>
+    <div class="row"><span>Plays</span><span>${t.s.plays}</span></div>`;
+  const moreTip = (n, more) => `<b>${more.length} more by ${esc(n.name)}</b>
+    ${more.slice(0, 25).map(s => `<div class="row"><span>${esc(clip(s.name, 40))}</span><span>${s.plays}</span></div>`).join('')}
+    ${more.length > 25 ? `<div class="hint">and ${more.length - 25} more</div>` : ''}`;
+
+  // Cards start where they sit in the stack (fanned out, as the pointer is on the artist), all fly out
+  // together, fast then settling (no overshoot), and snap back on closing; their names fade in once they land. A
+  // copy of the artist's top card and name sits above them, so they slide out from behind it.
+  const CLOSE = DUR * 0.7;
+  // y of the k-th card behind the top one, relative to the artist, as the CSS puts it (lifted on hover)
+  const stackY = (n, k) => (hovered === n.id ? -5 - k * STYLE.STACK_SPREAD : -k * STYLE.STACK_OFFSET);
+  function drawFlyout() {
+    const flys = open ? [{ ...open, ...flyoutSongs(open.n) }] : [];
+    const out = svg.transition().duration(DUR).ease(d3.easePolyOut.exponent(4));
+    const back = svg.transition().duration(CLOSE).ease(d3.easeCubicOut);
+    const to = (d, i) => `translate(${d.at(i).join(',')})`;
+    const from = (d, i) => `translate(0,${stackY(d.n, i + 1)})`;
+    gSongs.selectAll('g.flyout').data(flys, d => d.n.id).join(
+      enter => enter.append('g').attr('class', 'flyout').attr('transform', d => `translate(${d.n.x},${d.n.y})`)
+        .each(function (d) {
+          const el = nodeSel.filter(x => x === d.n);
+          d3.select(this).append('g').attr('class', 'cards');
+          const copy = d3.select(this).append('g').attr('class', 'node copy'); // .node, for the same styles
+          copy.append(() => el.select('.top').node().cloneNode(true)).attr('transform', 'translate(0,-5)');
+          copy.append(() => el.select('.name').node().cloneNode(true));
+        }),
+      update => update.interrupt(), // reopened while closing
+      exit => exit.each(function (d) {
+        const g = d3.select(this);
+        g.selectAll('.title,.date').interrupt().attr('opacity', 0);
+        g.selectAll('g.tile').style('pointer-events', 'none').transition(back).attr('transform', (x, i) => from(d, i));
+        g.selectAll('g.more').style('pointer-events', 'none').transition(back).attr('transform', from(d, d.tiles.length - 1)).attr('opacity', 0);
+        g.select('.top').transition(back).attr('transform', `translate(0,${hovered === d.n.id ? -5 : 0})`);
+        g.transition(back).remove().on('end', () => nodeSel.filter(x => x === d.n).classed('flown', false));
+      }),
+    ).each(function (d) {
+      const cards = d3.select(this).select('.cards');
+      const tiles = cards.selectAll('g.tile').data(d.tiles, x => x.s.name).join(enter => {
+        const g = enter.append('g').attr('class', 'tile').attr('transform', (x, i) => from(d, i)).style('pointer-events', 'none');
+        const card = g.append('g').attr('class', 'card');
+        card.append('path').attr('class', 'disc').attr('d', shape);
+        card.append('text').attr('class', 'initials').attr('dy', '0.35em').text(x => initials(x.s.name));
+        card.filter(x => x.album?.cover).each(function (x) { addImage(d3.select(this), x.album.cover); });
+        card.append('path').attr('class', 'ring').attr('d', shape);
+        g.append('text').attr('class', 'title').attr('y', R + 24).attr('opacity', 0).text(x => clip(x.s.name, 18));
+        g.append('text').attr('class', 'date').attr('y', R + 42).attr('opacity', 0).text(x => fmtShort(new Date(x.s.first)) + (x.gap ? ` · ${x.gap}` : ''));
+        return g;
+      })
+        .on('mouseenter', (ev, x) => { marker = x.s.first; redraw(); })
+        .on('mousemove', (ev, x) => showTip(ev, songTip(d.n, x)))
+        .on('mouseleave', () => { marker = null; redraw(); hideTip(); });
+      // cards ignore the pointer until they land, so one passing over the artist doesn't steal its hover
+      const land = function () { this.style.pointerEvents = ''; };
+      tiles.transition(out).attr('transform', (x, i) => to(d, i)).on('end', land);
+      tiles.selectAll('.title,.date').transition().delay(DUR * 0.5).duration(DUR * 0.5).attr('opacity', 1);
+      const more = cards.selectAll('g.more').data(d.more.length ? [d] : []).join(enter => {
+        const g = enter.append('g').attr('class', 'more').attr('transform', from(d, d.tiles.length - 1)).attr('opacity', 0).style('pointer-events', 'none');
+        g.append('path').attr('d', shape);
+        g.append('text').attr('dy', '0.35em');
+        return g;
+      }).on('mousemove', ev => showTip(ev, moreTip(d.n, d.more))).on('mouseleave', hideTip);
+      more.transition(out).attr('transform', to(d, d.tiles.length)).attr('opacity', 1).on('end', land);
+      more.select('text').text(`+${d.more.length} more`);
     });
-    gSongs.selectAll('g.songrow').data(rows, d => d.n.id).join(enter => {
-      const g = enter.append('g').attr('class', 'songrow');
-      g.append('line').attr('class', 'stem');
-      return g;
-    }).each(function (d) {
-      const g = d3.select(this), xs = d.songs.map(s => layout.x(s.first));
-      g.select('.stem').attr('x1', d.n.x).attr('y1', d.y).attr('x2', Math.max(d.n.x, ...xs)).attr('y2', d.y);
-      g.selectAll('circle').data(d.songs, s => s.name).join('circle')
-        .attr('class', (s, i) => i === 0 ? 'song first' : 'song')
-        .attr('r', s => 4 + Math.min(8, Math.sqrt(s.plays)))
-        .attr('cx', s => layout.x(s.first)).attr('cy', (s, i) => d.y + (i % 3) * 14)
-        .on('mousemove', (ev, s) => showTip(ev, `<b>${esc(s.name)}</b><div class="row"><span>Artist</span><span>${esc(d.n.name)}</span></div>
-          <div class="row"><span>First play</span><span>${fmtDate(new Date(s.first))}</span></div>
-          <div class="row"><span>Plays</span><span>${s.plays}</span></div>`))
-        .on('mouseleave', hideTip);
-    });
-    styleNodes();
   }
 
   // --- everything that follows the zoom
@@ -220,13 +337,21 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     pattern.attr('patternTransform', transform);
     gridline.attr('stroke-width', 1 / transform.k); // keep gridlines 1px on screen
     gLaneLabels.selectAll('text').data(lanes).join('text')
-      .attr('x', 16).attr('y', g => transform.applyY(layout.laneY.get(g) - R - 22)).text(g => g); // just above the lane's portraits
+      .attr('x', 16).attr('y', g => transform.applyY(layout.laneY.get(g) - R - STYLE.SONGS_SHOWN * STYLE.STACK_OFFSET - 22))
+      .text(g => g); // just above the lane's portraits and the cards peeking out of them
+    gMarker.selectAll('*').remove();
+    if (marker !== null) { // the hovered song's true first-play date, on the time axis
+      const x = transform.applyX(layout.x(marker));
+      gMarker.append('line').attr('x1', x).attr('x2', x).attr('y1', 0).attr('y2', H - 32);
+      gMarker.append('text').attr('x', x).attr('y', H - 40).text(fmtDate(new Date(marker)));
+    }
     gAxis.attr('transform', `translate(0,${H - 32})`)
       .call(d3.axisBottom(transform.rescaleX(layout.x)).ticks(Math.max(2, Math.floor(W / 110))).tickSizeOuter(0));
   }
 
 
-  const zoom = d3.zoom().scaleExtent([0.02, 4]).on('zoom', ev => { transform = ev.transform; redraw(); });
+  // a click may wobble up to 5 px and still count as a click; further is a pan
+  const zoom = d3.zoom().scaleExtent([0.02, 4]).clickDistance(5).on('zoom', ev => { transform = ev.transform; redraw(); });
   svg.call(zoom).on('dblclick.zoom', null);
   // default view: close up, a few portraits wide, starting at the first artist you heard
   const home = () => {
@@ -252,6 +377,6 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     fit,
     home,
     edgeCount: count,
-    destroy() { ro.disconnect(); },
+    destroy() { ro.disconnect(); window.removeEventListener('keydown', onKey); },
   };
 }

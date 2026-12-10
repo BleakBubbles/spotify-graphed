@@ -5,3 +5,4 @@ dist/
 .env.local
 .dev.vars
 .claude/settings.local.json
+.playwright-mcp/

@@ -2,7 +2,7 @@ import { parsePlays, buildArtists, selectArtists } from './parse.js';
 import { MetaBrainz, enrichArtists, secondsPerArtist } from './metabrainz.js';
 import { buildGraph } from './graph.js';
 import { layoutGraph } from './layout.js';
-import { renderGraph } from './render.js';
+import { renderGraph, stackAlbums } from './render.js';
 import { demoData, addDemoCovers } from './demo.js';
 import { fetchCovers } from './covers.js';
 
@@ -67,7 +67,7 @@ els.build.addEventListener('click', async () => {
       const left = Math.ceil(((n - i) * secondsPerArtist) / 60);
       status(`Looking up artists ${i}/${n} — ${name}${n - i ? ` (up to ~${left} min left; cached after the first run)` : ''}`);
     });
-    await fetchCovers(artists, (i, n) => status(`Fetching album covers ${i}/${n} (cached after the first run)`));
+    await fetchCovers(artists.flatMap(stackAlbums).filter(Boolean), (i, n) => status(`Fetching album covers ${i}/${n} (cached after the first run)`));
     const note = enrich.unmatched ? ` · ${enrich.unmatched} not found on MusicBrainz` : '';
     show(artists, enrich, 'Your history', note);
   } catch (err) {

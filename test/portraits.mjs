@@ -69,7 +69,7 @@ const { fetchCovers } = await import('../src/covers.js');
   const artists = [{ stack: [{ uri: T('a') }, { uri: T('b') }, { uri: 'spotify:episode:x' }] },
                    { stack: [{ uri: T('c') }, { uri: T('d') }, { uri: T('e') }] },
                    { stack: [{ uri: T('f'), cover: 'data:already' }] }];
-  await fetchCovers(artists);
+  await fetchCovers(artists.flatMap(x => x.stack));
   const [[a, b, ep], [c, d, e], [f]] = artists.map(x => x.stack);
   assert.equal(a.cover, 'https://image-cdn-ak.spotifycdn.com/image/abc');
   assert.equal(b.cover, null, 'non-Spotify image host rejected');
@@ -77,5 +77,9 @@ const { fetchCovers } = await import('../src/covers.js');
   assert.equal(d.cover, undefined); assert.equal(e.cover, undefined, '429 stops, nothing more set');
   assert.equal(f.cover, 'data:already');
   assert.deepEqual(asked, ['a', 'b', 'c', 'd'], 'no call for non-track URIs, existing covers, or after a 429');
+  // a repeat call (a song row opening again) asks only about albums still without a `cover` field
+  asked.length = 0; globalThis.fetch = async url => { asked.push(decodeURIComponent(String(url)).split('/track/')[1][0]); return J({}, 404); };
+  await fetchCovers(artists.flatMap(x => x.stack));
+  assert.deepEqual(asked, ['d', 'e'], 'only the albums the 429 left unlooked');
   console.log('covers ok');
 }

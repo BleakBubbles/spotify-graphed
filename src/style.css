@@ -29,20 +29,44 @@ main{position:relative;overflow:hidden}
 .edge .line{pointer-events:none;transition:stroke-opacity .15s}
 .edge .hit{stroke:transparent;stroke-width:10px;cursor:help}
 .node{cursor:pointer;transition:opacity .15s}
+.node .hit{fill:transparent}
+.node .stack{pointer-events:none}
 .node .disc{fill:#282828}
 .node .initials{fill:var(--muted);font-size:40px;font-weight:900;letter-spacing:-.03em;text-anchor:middle;pointer-events:none}
 .node .ring{fill:none;stroke:#ffffff33;stroke-width:2px}
-.node .back image{filter:brightness(.6)}
 .node .back .disc{fill:#333}
-/* lighting: a soft shadow under the whole stack; hovering lifts it and the shadow spreads */
+/* the cards behind sit tight; on hover they fan up, all together */
+.node .back{transform:translateY(calc(var(--k) * var(--off) * -1));transition:transform .18s cubic-bezier(.25,1,.5,1)}
+.node:not(.calm):hover .back{transform:translateY(calc(var(--k) * var(--spread) * -1))}
+.node.flown .back{visibility:hidden}
+/* lighting: a soft shadow under the whole stack; hovering (or opening) lifts it and the shadow spreads */
 .node .stack{filter:drop-shadow(0 8px 12px rgba(0,0,0,.55));transition:transform .15s ease-out,filter .15s ease-out}
-.node:hover .stack{transform:translateY(-5px);filter:drop-shadow(0 16px 20px rgba(0,0,0,.65))}
-.node:hover .ring,.node.expanded .ring{stroke:var(--ink);stroke-width:3px}
+.node:not(.calm):hover .stack,.node.expanded .stack{transform:translateY(-5px);filter:drop-shadow(0 16px 20px rgba(0,0,0,.65))}
+.node:not(.calm):hover .ring,.node.expanded .ring{stroke:var(--ink);stroke-width:3px}
 .node .name{fill:var(--ink);font-size:16px;font-weight:700;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:5px}
-.node.dim{opacity:.18}
-.stem{stroke:var(--muted);stroke-opacity:.5;stroke-width:2px;stroke-dasharray:4 6}
-.song{fill:#d9d9d9;stroke:var(--bg);stroke-width:2px;cursor:help}
-.song.first{stroke:var(--ink);stroke-width:3px}
+/* the one way the background is muted, for hover and for an open artist alike */
+.node.muted{opacity:.18}
+/* song rows */
+.tile{cursor:help}
+.tile .card{filter:drop-shadow(0 8px 12px rgba(0,0,0,.55))}
+.tile .disc{fill:#282828}
+.tile .initials{fill:var(--muted);font-size:40px;font-weight:900;text-anchor:middle;pointer-events:none}
+.tile .ring{fill:none;stroke:#ffffff33;stroke-width:2px}
+.tile:hover .ring{stroke:var(--ink);stroke-width:3px}
+.tile .title{fill:var(--ink);font-size:16px;font-weight:700;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:5px}
+.tile .date{fill:var(--muted);font-size:13px;font-weight:500;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+/* while an artist is open, muted things ignore the pointer, so clicking them closes it */
+.flyout-open .muted{pointer-events:none}
+/* the copy of the open artist's top card and name, drawn over its songs */
+.node.copy{pointer-events:none}
+.node.copy .top{filter:drop-shadow(0 16px 20px rgba(0,0,0,.65))}
+.node.copy .ring{stroke:var(--ink);stroke-width:3px}
+.flyout-open .lane-labels{opacity:.15}
+.more{cursor:help}
+.more path{fill:none;stroke:#ffffff40;stroke-width:1.5px;stroke-dasharray:6 5}
+.more text{fill:var(--muted);font-size:13px;font-weight:700;text-anchor:middle}
+.song-marker line{stroke:var(--ink);stroke-opacity:.5;stroke-dasharray:3 4}
+.song-marker text{fill:var(--ink);font-size:12px;font-weight:700;text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 #tip{position:absolute;left:0;top:0;max-width:340px;background:var(--card);border-radius:12px;padding:12px 14px;font-size:12.5px;pointer-events:none;box-shadow:0 16px 32px #000c;z-index:2}
 #tip b{display:block;font-size:16px;font-weight:900;letter-spacing:-.02em;margin-bottom:6px}
 #tip .row{display:flex;justify-content:space-between;gap:16px;padding:2px 0}
