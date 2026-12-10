@@ -16,6 +16,7 @@ export const STYLE = {
   ARROW: 10,           // arrowhead length (and width) where a link enters the later artist, world px
   DOT: 10,             // diameter of the dot where a link leaves the earlier artist, world px
   PORTRAITS_ACROSS: 7, // the default view is about this many portraits wide...
+  FAR_PX: 40, // portraits smaller than this on screen drop the frames' fine detail and moving light (.far)
   MIN_PORTRAIT_PX: 110, // ...or fewer, so a portrait is at least this big on screen (phones: about 3 across)
   STACK_OFFSET: 4,     // how far each card behind the top one peeks out above it (world px)
   STACK_SPREAD: 10,    // ...and how far on hover, when the stack fans up to say "this opens"
@@ -532,12 +533,14 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     gWorld.attr('transform', transform);
     // cards off screen skip the sheen update and pause their glints (.off); classes change only on the edge
     const pad = P * transform.k;
+    const far = pad < STYLE.FAR_PX;
+    if (far !== svgEl.classList.contains('far')) svgEl.classList.toggle('far', far);
     nodeSel.each(function (n) {
       const x = transform.applyX(n.x), y = transform.applyY(n.y);
       const on = x > -pad && x < W + pad && y > -pad && y < H + pad;
       if (on !== n.onScreen) { n.onScreen = on; this.classList.toggle('off', !on); }
     });
-    sheenSel.filter(n => n.onScreen).attr('transform', n => {
+    if (!far) sheenSel.filter(n => n.onScreen).attr('transform', n => {
       const d = (transform.applyX(n.x) - W / 2 + transform.applyY(n.y) - H / 2) / (2 * STYLE.LIGHT_DISTANCE);
       const t = -Math.max(-2, Math.min(2, d)) * P / 2; // past ±1 the band is off the card; clamp keeps it off
       return `translate(${t},${t})`;

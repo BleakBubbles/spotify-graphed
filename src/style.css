@@ -61,7 +61,9 @@ main{position:relative;overflow:hidden}
 .node:not(.calm):hover .stack,.node.expanded .stack{transform:translateY(-5px)}
 .node .shadow{pointer-events:none;transform-box:fill-box;transform-origin:center;transition:transform .15s ease-out}
 .node:not(.calm):hover .shadow,.node.expanded .shadow{transform:translateY(6px) scale(1.1)}
-.node.off .glint{animation-play-state:paused}
+.node.off .glint{display:none} /* even paused, off-screen glints cost paint on every zoom frame (250 artists: 18 vs 55 fps) */
+/* zoomed far out (.far) the frames' fine detail and moving light are too small to see but still repaint every frame */
+.far .glint,.far .shine,.far .sheen,.far .pane,.far .groove,.far .groove-lip,.far .crest-echo,.far .gem,.far .cast,.far .bevel{display:none}
 /* hover intent: the fan waits 30 ms before starting (sweeping across the graph doesn't ripple every stack) and
    50 ms before folding back (skimming the edge doesn't flicker); a transition uses the delay of the state it goes to */
 .node .back,.node .stack,.node .shadow{transition-delay:50ms}
