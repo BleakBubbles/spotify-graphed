@@ -5,6 +5,10 @@
 //    master_metadata_album_album_name, spotify_track_uri (albums and covers need these two)
 //  - Account data (StreamingHistory_music_*.json): endTime, msPlayed, trackName, artistName
 
+// In the export's zip, the listening history files: both export formats name them Streaming_History… /
+// StreamingHistory…, next to many other JSON files (playlists, search queries, …) that aren't plays.
+export const HISTORY = /(^|\/)Streaming_?History[^/]*\.json$/i;
+
 export const MIN_MS_PLAYED = 30_000; // plays shorter than this are treated as skips
 
 export function normalizeRecord(r) {

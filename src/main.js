@@ -1,10 +1,11 @@
-import { parsePlays, buildArtists, selectArtists } from './parse.js';
+import { parsePlays, buildArtists, selectArtists, HISTORY } from './parse.js';
 import { MetaBrainz, enrichArtists, secondsPerArtist } from './metabrainz.js';
 import { buildGraph } from './graph.js';
 import { layoutGraph } from './layout.js';
 import { renderGraph, stackAlbums } from './render.js';
 import { demoData, addDemoCovers } from './demo.js';
 import { fetchCovers } from './covers.js';
+import { unzip } from './unzip.js';
 
 const $ = id => document.getElementById(id);
 const els = {
@@ -20,17 +21,21 @@ let view = null;
 const status = (msg, kind = '') => { els.status.textContent = msg; els.status.dataset.kind = kind; };
 
 async function readFiles(fileList) {
-  const files = [...fileList].filter(f => f.name.endsWith('.json'));
   records = [];
-  for (const f of files) {
+  let n = 0;
+  for (const f of fileList) {
     try {
-      const data = JSON.parse(await f.text());
-      if (Array.isArray(data)) records.push(...data);
-    } catch { status(`Couldn't read ${f.name}`, 'error'); }
+      const texts = f.name.endsWith('.zip') ? (await unzip(await f.arrayBuffer(), name => HISTORY.test(name))).map(x => x.text)
+        : f.name.endsWith('.json') ? [await f.text()] : [];
+      for (const text of texts) {
+        const data = JSON.parse(text);
+        if (Array.isArray(data)) { records.push(...data); n++; }
+      }
+    } catch (err) { status(`Couldn't read ${f.name}: ${err.message}`, 'error'); }
   }
-  els.fileNote.textContent = files.length
-    ? `${files.length} file${files.length > 1 ? 's' : ''}, ${records.length.toLocaleString()} rows`
-    : 'No .json files found — unzip the export first';
+  els.fileNote.textContent = n
+    ? `${n} history file${n > 1 ? 's' : ''}, ${records.length.toLocaleString()} rows`
+    : 'No listening history found in that';
   updateBuildState();
 }
 const updateBuildState = () => { els.build.disabled = !records.length; };

@@ -16,7 +16,7 @@ Click **Try demo** for a made-up listener with made-up artists.
 
 ### Your own data
 
-1. **Spotify export:** Spotify account → Privacy settings → request **Extended streaming history**. It can take a few weeks to arrive. Unzip it and select every `Streaming_History_Audio_*.json` file. The shorter "Account data" export (`StreamingHistory_music_*.json`) also works but only covers a year and has no album information, so artists show photos or initials instead of covers.
+1. **Spotify export:** Spotify account → Privacy settings → request **Extended streaming history**. It can take a few weeks to arrive. Drop in the downloaded zip as it is (only the `Streaming_History…` files are read from it), or unzip it and select the `Streaming_History_Audio_*.json` files. The shorter "Account data" export (`StreamingHistory_music_*.json`) also works but only covers a year and has no album information, so artists show photos or initials instead of covers.
 2. Optional, for more artist portraits: get a free personal key at fanart.tv, copy `.env.example` to `.env.local` and set `VITE_FANART_KEY`. Without it, portraits come from Wikidata only.
 3. Click **Build graph**. No account is needed. MusicBrainz allows 1 request per second, so the first run takes about 1.4 s per artist (around 3.5 minutes for 150). Responses are cached in localStorage, so rebuilds are instant.
 
@@ -33,6 +33,7 @@ To try the function locally: `npm run build`, then `npx wrangler pages dev dist`
 
 | File | Job |
 |---|---|
+| `src/unzip.js` | Reads the export's zip with the browser's built-in `DecompressionStream` (no library) |
 | `src/parse.js` | Reads both export formats, drops plays under 30 s (skips), builds per-artist stats: first listen, first song, all play times, per-song and per-album stats |
 | `src/covers.js` | Album covers via Spotify oEmbed (no key), cached |
 | `src/metabrainz.js` | Data source (no key needed): MusicBrainz search for MBID and genre tags, ListenBrainz Labs similar artists, ListenBrainz popularity for listener counts, Wikidata for artist portraits (Wikimedia Commons photos), then fanart.tv for the rest if you set a key. Rate-limited and cached |

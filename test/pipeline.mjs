@@ -93,3 +93,17 @@ import { flyoutSongs, stackAlbums, STYLE } from '../src/render.js';
   assert.deepEqual([all.tiles.length, all.more.length], [4, 0], 'exactly enough cards: no "more"');
   console.log('song flyout ok');
 }
+
+// the export can be dropped in as its zip: only the listening history comes out, deflated and stored entries alike
+{
+  const { unzip } = await import('../src/unzip.js');
+  const { HISTORY } = await import('../src/parse.js');
+  const { readFileSync } = await import('node:fs');
+  const zip = readFileSync(new URL('./fixtures/my_spotify_data.zip', import.meta.url));
+  const files = await unzip(zip.buffer.slice(zip.byteOffset, zip.byteOffset + zip.byteLength), n => HISTORY.test(n));
+  assert.deepEqual(files.map(f => f.name.split('/').pop()), ['Streaming_History_Audio_2020.json', 'StreamingHistory_music_0.json']);
+  assert.equal(files[0].text, readFileSync(new URL('./fixtures/Streaming_History_Audio_2020.json', import.meta.url), 'utf8'));
+  assert.equal(JSON.parse(files[1].text)[0].artistName, 'A');
+  await assert.rejects(unzip(new ArrayBuffer(40)), /not a zip/);
+  console.log('unzip ok');
+}

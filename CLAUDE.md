@@ -44,6 +44,7 @@ Working prototype. Vanilla JS ES modules built with Vite; D3 v7 comes from npm.
 | `index.html` | UI shell (Vite entry) |
 | `src/style.css` | All CSS. Look is inspired by Spotify Wrapped: black background, pill buttons, heavy DM Sans. Green is only on controls; all text is white or grey |
 | `src/main.js` | Wires up UI: file input/drag-drop, Build, Try demo, slider, status line |
+| `src/unzip.js` | Reads entries out of a .zip with the platform's `DecompressionStream` (no dependency; no ZIP64). The export can be dropped in as downloaded; `HISTORY` in `parse.js` picks the `Streaming_History…`/`StreamingHistory…` files out of it |
 | `src/parse.js` | Reads both export formats → sorted plays → per-artist stats: first listen and first song, per-song and per-album stats |
 | `src/covers.js` | Album covers from Spotify oEmbed (no key), cached |
 | `src/metabrainz.js` | **Active data source.** MusicBrainz search, ListenBrainz similar artists + popularity, Wikidata portraits, throttling, localStorage cache |
@@ -68,6 +69,7 @@ Data flow: `records → parsePlays → buildArtists → selectArtists(topN) → 
 
 - **Skip filter:** plays under **30 s** (`ms_played < 30000`) are dropped everywhere. A shuffle skip never counts as a first listen.
 - Records with no artist or track are dropped (podcasts, episodes).
+- **Input:** the export's .zip as downloaded or its .json files (`readFiles` in `main.js`). From a zip only the history files are read; a bare .json is read whatever its name. Test fixture: `test/fixtures/my_spotify_data.zip`.
 - Both export formats are supported:
   - Extended: `ts`, `ms_played`, `master_metadata_track_name`, `master_metadata_album_artist_name`, plus `master_metadata_album_album_name` and `spotify_track_uri` (albums and covers; the account-data format has neither, so its artists get no stack)
   - Account data: `endTime` ("YYYY-MM-DD HH:MM", UTC), `msPlayed`, `trackName`, `artistName`
@@ -138,7 +140,7 @@ Max's product and feature ideas (hideable unlinked artists, shareable journeys, 
 3. Song-level similarity in the weight (sources: ListenBrainz recording similarity, or MusicBrainz recording tags).
 4. A visual style for cross-genre bridge links (low `artistMatch` or `tagOverlap`, high groundwork).
 5. A better "gateway song" (currently the first song played for at least 30 s).
-6. Nice to have: accept the zipped export directly (JSZip), save and share a rendered graph, a sticky time axis on narrow screens.
+6. Nice to have: save and share a rendered graph, a sticky time axis on narrow screens.
 
 ## Conventions
 
