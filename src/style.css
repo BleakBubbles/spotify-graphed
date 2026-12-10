@@ -26,7 +26,8 @@ main{position:relative;overflow:hidden}
 .gridline{fill:none;stroke:#ffffff1a}
 .lane-labels text{fill:var(--muted);font-size:13px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;dominant-baseline:middle;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 .axis text{fill:var(--muted);font:700 12px "DM Sans",sans-serif}.axis path,.axis line{stroke:var(--line)}
-.edge .line{pointer-events:none;transition:stroke-opacity .15s}
+.edge{transition:opacity .15s}
+.edge .line{pointer-events:none}
 .edge .hit{stroke:transparent;stroke-width:10px;cursor:help}
 .node{cursor:pointer;transition:opacity .15s}
 .node .hit{fill:transparent}

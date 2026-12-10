@@ -13,11 +13,13 @@ export const STYLE = {
   MAX_WIDTH: 5,
   EDGE_COLOR: '#d9d9d9', // one neutral tone for every edge
   ELBOW: 24,           // corner radius of edge bends, world px
+  ARROW: 10,           // arrowhead length (and width) where a link enters the later artist, world px
+  DOT: 10,             // diameter of the dot where a link leaves the earlier artist, world px
   PORTRAITS_ACROSS: 7, // the default view is about this many portraits wide
   STACK_OFFSET: 4,     // how far each card behind the top one peeks out above it (world px)
   STACK_SPREAD: 10,    // ...and how far on hover, when the stack fans up to say "this opens"
   SONGS_SHOWN: 5,      // cards in an opened artist's song column; with more songs than that, the last is "+N more"
-  SONG_STEP: 196,      // card centre to card centre along the flyout path: a card (LAYOUT.PORTRAIT), its name and date, and a gap
+  SONG_STEP: 180,      // card centre to card centre along the flyout path: a card (LAYOUT.PORTRAIT), its name and date, and a gap
   GAP_DAYS: 90,        // a longer gap between two songs' first plays gets a "7 mo later" note
 };
 
@@ -71,16 +73,20 @@ export function elbowPath(pts, r = STYLE.ELBOW) {
   return d + `L${pts.at(-1)}`;
 }
 
-/** Orthogonal route from an earlier artist a to a later artist b (world coordinates). */
-export function route(a, b, R = LAYOUT.PORTRAIT / 2) {
+/**
+ * Orthogonal route from an earlier artist a to a later artist b (world coordinates). It stops `arrow`
+ * short of b, where the arrowhead goes, and keeps clear of the cards sticking up out of either
+ * artist's stack (`peek(n)`, world px).
+ */
+export function route(a, b, R = LAYOUT.PORTRAIT / 2, arrow = 0, peek = () => 0) {
   const LABEL = 34; // the name sits under a portrait; vertical routes leave/enter below it
-  if (b.x - a.x >= 2 * R) { // side by side: out of a's right edge, across, into b's left edge
+  if (b.x - a.x >= 2 * R + 2 * arrow) { // side by side: out of a's right edge, across, into b's left edge
     const mx = (a.x + R + b.x - R) / 2;
-    return elbowPath([[a.x + R, a.y], [mx, a.y], [mx, b.y], [b.x - R, b.y]]);
+    return elbowPath([[a.x + R, a.y], [mx, a.y], [mx, b.y], [b.x - R - arrow, b.y]]);
   }
   // first heard at about the same time, so stacked: leave from a's bottom/top, enter b's top/bottom
   const down = b.y >= a.y;
-  const y1 = down ? a.y + R + LABEL : a.y - R, y2 = down ? b.y - R : b.y + R + LABEL;
+  const y1 = down ? a.y + R + LABEL : a.y - R - peek(a), y2 = down ? b.y - R - peek(b) - arrow : b.y + R + LABEL + arrow;
   const my = (y1 + y2) / 2;
   return elbowPath([[a.x, y1], [a.x, my], [b.x, my], [b.x, y2]]);
 }
@@ -90,9 +96,11 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   const svg = d3.select(svgEl);
   svg.selectAll('*').remove();
   const byId = new Map(nodes.map(n => [n.id, n]));
-  for (const e of edges) { e.s = byId.get(e.source); e.t = byId.get(e.target); e.d = route(e.s, e.t); }
-  const f = w => w ** STYLE.CURVE;
   const P = LAYOUT.PORTRAIT, R = P / 2, G = LAYOUT.GRID;
+  const backsOf = new Map(nodes.map(n => [n, flyoutSongs(n).tiles])); // the cards behind each artist's top one
+  const peek = n => backsOf.get(n).length * STYLE.STACK_OFFSET;
+  for (const e of edges) { e.s = byId.get(e.source); e.t = byId.get(e.target); e.d = route(e.s, e.t, R, STYLE.ARROW, peek); }
+  const f = w => w ** STYLE.CURVE;
 
   // --- endless grid: a pattern on a full-screen rect, moved with the zoom; lines on multiples of G
   const defs = svg.append('defs');
@@ -100,6 +108,15 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   const cast = defs.append('linearGradient').attr('id', 'cast-shadow').attr('x1', 0).attr('y1', 1).attr('x2', 0).attr('y2', 0);
   cast.append('stop').attr('offset', 0).attr('stop-color', '#000').attr('stop-opacity', 0.6);
   cast.append('stop').attr('offset', 1).attr('stop-color', '#000').attr('stop-opacity', 0);
+  // a plain arrowhead at the later artist's end of each link, and a dot just outside the earlier artist where
+  // it leaves (so a link starting there reads apart from one passing behind). Both fade with their link
+  // (opacity is on the link's group).
+  defs.append('marker').attr('id', 'dot').attr('markerUnits', 'userSpaceOnUse').attr('orient', 'auto')
+    .attr('viewBox', '0 0 10 10').attr('refX', 0).attr('refY', 5).attr('markerWidth', STYLE.DOT).attr('markerHeight', STYLE.DOT)
+    .append('circle').attr('cx', 5).attr('cy', 5).attr('r', 5).attr('fill', STYLE.EDGE_COLOR);
+  defs.append('marker').attr('id', 'arrow').attr('markerUnits', 'userSpaceOnUse').attr('orient', 'auto')
+    .attr('viewBox', '0 0 10 10').attr('refX', 0).attr('refY', 5).attr('markerWidth', STYLE.ARROW).attr('markerHeight', STYLE.ARROW)
+    .append('path').attr('d', 'M0,0L10,5L0,10Z').attr('fill', STYLE.EDGE_COLOR);
   const pattern = defs.append('pattern').attr('id', 'grid').attr('patternUnits', 'userSpaceOnUse')
     .attr('x', -G / 2).attr('y', -G / 2).attr('width', G).attr('height', G);
   const gridline = pattern.append('path').attr('class', 'gridline').attr('d', `M${G / 2},0V${G}M0,${G / 2}H${G}`);
@@ -160,7 +177,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
       });
     edgeSel.selectAll('path').attr('d', e => e.d);
     edgeSel.select('.line')
-      .attr('stroke', STYLE.EDGE_COLOR)
+      .attr('stroke', STYLE.EDGE_COLOR).attr('marker-start', 'url(#dot)').attr('marker-end', 'url(#arrow)')
       .attr('stroke-width', e => Math.max(STYLE.MIN_WIDTH, STYLE.MAX_WIDTH * f(e.weight)));
     edgeSel.order();
     styleEdges();
@@ -171,13 +188,12 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   const styleEdges = () => {
     const focus = focusId(), touches = e => e.source === focus || e.target === focus;
     edgeSel.classed('muted', e => !!focus && !touches(e));
-    edgeSel.select('.line').attr('stroke-opacity', e =>
+    edgeSel.attr('opacity', e =>
       !focus ? Math.max(STYLE.MIN_OPACITY, f(e.weight)) : touches(e) ? 1 : 0.04);
   };
 
   // --- nodes: a stack of song cards (the way-in song's album cover on top), initials underneath
   // (shown when there's no picture or it fails to load), name below
-  const backsOf = new Map(nodes.map(n => [n, flyoutSongs(n).tiles])); // the cards behind the top one
   svg.style('--off', `${STYLE.STACK_OFFSET}px`).style('--spread', `${STYLE.STACK_SPREAD}px`); // for the CSS fan-out
   const nodeSel = gNodes.selectAll('g').data(nodes, n => n.id).join('g').attr('class', 'node')
     .attr('transform', n => `translate(${n.x},${n.y})`)

@@ -27,6 +27,10 @@ const side = route({ x: 0, y: 0 }, { x: 400, y: 300 }, 60);
 assert.match(side, /^M60,0/); assert.match(side, /L340,300$/);
 const stacked = route({ x: 0, y: 0 }, { x: 10, y: 400 }, 60);
 assert.match(stacked, /^M0,94/); assert.match(stacked, /L10,340$/);
+// with an arrowhead: the path stops that far short, and clear of the cards peeking out of either stack
+assert.match(route({ x: 0, y: 0 }, { x: 400, y: 50 }, 60, 10), /L330,50$/);
+assert.match(route({ x: 0, y: 0 }, { x: 10, y: 400 }, 60, 10, () => 20), /L10,310$/);
+assert.match(route({ x: 0, y: 400 }, { x: 10, y: 0 }, 60, 10, () => 20), /^M0,320/);
 assert.ok(!/NaN/.test(route({ x: 0, y: 0 }, { x: 400, y: 0 }, 60)), 'straight edge has no NaN');
 console.log('routing ok');
 
