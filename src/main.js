@@ -29,6 +29,11 @@ function setLanding(open) {
   els.empty.hidden = !open;
   $('chrome').inert = open; // the map's controls sit behind the landing: keep keyboard and screen readers out
   (open ? els.empty : els.toast).append(els.status);
+  // over a graph the landing is the New map dialog: say so to screen readers, focus into it, and back to New graph on close
+  const dialog = view && open, card = els.empty.querySelector('.landing'), wasDialog = card.hasAttribute('role');
+  for (const [k, v] of Object.entries({ role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'new-map-title' }))
+    dialog ? card.setAttribute(k, v) : card.removeAttribute(k);
+  if (dialog) els.files.focus(); else if (wasDialog) els.newGraph.focus();
 }
 
 async function readFiles(fileList) {
