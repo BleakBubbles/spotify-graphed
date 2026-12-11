@@ -226,19 +226,26 @@ main{position:relative;overflow:hidden}
 /* always shown, clearly: the time (top left) and the step's transitions (bottom), at once and the whole step long.
    Commentary is its own line above the list. The caption is laid out before the camera moves, so the framing
    uses only the space above it */
-.jtime{position:absolute;left:24px;top:18px;font-size:clamp(28px,4vw,44px);font-weight:900;letter-spacing:-.03em;line-height:1;
-  background:#121212e6;border-radius:12px;padding:10px 16px;box-shadow:0 12px 40px #000c}
+.jtime{position:absolute;left:50%;bottom:100px;transform:translateX(-50%);white-space:nowrap;font-size:26px;font-weight:900;letter-spacing:-.02em;line-height:1;
+  background:#121212e6;border-radius:500px;padding:7px 16px;box-shadow:0 12px 40px #000c} /* a fixed spot under the list (which grows upward) */
 .jtime:empty{display:none}
-.jcap{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);width:min(620px,92vw);display:grid;gap:8px}
+.jcap{position:absolute;left:50%;bottom:148px;transform:translateX(-50%);width:min(620px,92vw);display:grid;gap:8px}
 .jcap[hidden]{display:none}
 .jnote{margin:0;justify-self:center;max-width:100%;font-size:14px;color:#b3b3b3;background:#121212e6;border-radius:500px;padding:6px 14px}
 .jnote:empty{display:none}
+.jnote.wait{visibility:hidden}
 .jlist{list-style:none;margin:0;padding:14px 20px;display:grid;gap:6px;background:#121212e6;border:1px solid #ffffff1a;border-radius:16px;box-shadow:0 12px 40px #000c}
 .jlist li{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;font-size:19px;line-height:1.3}
 .jfrom{color:#b3b3b3}
+.jlist li{transition:opacity .3s}
+.jlist:has(.cur) li:not(.cur){opacity:.5} /* the row whose links are drawing in stands out; all readable throughout */
 .jarr{color:var(--muted)}
 .jctl{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:#181818f2;border-radius:500px;padding:6px 10px}
 .jctl button{min-height:0;padding:6px 14px}
+.jctl :is(.jprev,.jnext){width:36px;height:36px;padding:0;display:grid;place-items:center;border:0;color:var(--muted)} /* Spotify's skip buttons: grey, white on hover */
+.jctl :is(.jprev,.jnext):hover{color:var(--ink)}
+.jctl .jplay{width:36px;height:36px;padding:0;display:grid;place-items:center;border-radius:50%;background:#fff;color:#000} /* Spotify's play button */
+.jplay .ic{width:18px;height:18px}
 .jpos{color:var(--muted);font-size:13px;font-weight:700;padding:0 6px}
 /* a starting point the camera couldn't fit, pinned at the screen's edge, its arrow pointing the way */
 .jpin{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;animation:jup .5s both}
@@ -246,13 +253,25 @@ main{position:relative;overflow:hidden}
 .jpin i{position:absolute;left:50%;top:18px;width:0;height:0;border:7px solid transparent;border-left:10px solid var(--ink);
   transform:translate(-50%,-50%) rotate(var(--a)) translateX(30px)}
 /* the ending's summary, beside the whole lit map */
-.jfin{position:absolute;left:24px;top:96px;max-width:min(560px,calc(100vw - 48px));box-sizing:border-box;background:#121212ee;border:1px solid #ffffff1a;border-radius:16px;padding:22px;animation:jup .6s both}
+.jfin{position:absolute;left:24px;top:24px;max-width:min(560px,calc(100vw - 48px));box-sizing:border-box;background:#121212ee;border:1px solid #ffffff1a;border-radius:16px;padding:22px;animation:jup .6s both}
 .jsum{display:flex;flex-direction:column;gap:18px}
 .jsum h2{font-size:clamp(32px,5vw,52px);margin:0;line-height:1.05}
 .jrow{display:flex;gap:16px;align-items:center}
 .jrow p,.jchain{margin:0;font-size:18px;color:#ddd}
-.jflash{position:absolute;inset:0;background:#f2bd40;animation:jflash 1.5s ease-out .5s both} /* a legendary find */
-@keyframes jflash{0%{opacity:0}12%{opacity:.16}100%{opacity:0}}
+/* a legendary find: a sudden burst as the frame lands (.24s into rv-legend); it lingers, fading out gradually: a white core, a ring, sparks flying out */
+.jburst{position:absolute;width:0;height:0}
+.jburst i{position:absolute;left:0;top:0;border-radius:50%;opacity:0}
+.jburst .core{width:calc(var(--s) * 1.6);height:calc(var(--s) * 1.6);margin:calc(var(--s) * -.8);
+  background:radial-gradient(circle,#fff 0,#fff5ccaa 30%,#fff5cc00 65%);animation:jb-core .8s cubic-bezier(.1,.7,.3,1) .24s both}
+@keyframes jb-core{0%{opacity:1;transform:scale(.4)}100%{opacity:0;transform:scale(1.4)}}
+.jburst .ring{width:var(--s);height:var(--s);margin:calc(var(--s) * -.5);box-sizing:border-box;border:2px solid #fff5cc;
+  animation:jb-ring 1s cubic-bezier(.1,.7,.3,1) .24s both}
+@keyframes jb-ring{0%{opacity:.9;transform:scale(.6)}100%{opacity:0;transform:scale(2.6)}}
+.jburst .spark{width:5px;height:5px;margin:-2.5px;background:#fff5cc;box-shadow:0 0 6px #f2bd40;
+  animation:jb-spark 1.4s cubic-bezier(.1,.8,.3,1) .24s both}
+.jburst .spark:nth-child(3n){background:#fff;width:3px;height:3px;margin:-1.5px}
+@keyframes jb-spark{0%{opacity:1;transform:rotate(var(--a)) translateX(calc(var(--s) * .45))}
+  30%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateX(calc(var(--s) * (.45 + var(--d)))) scale(.3)}}
 /* the graph during the tour: dark until reached; lit artists stay at half strength (the trail), the current
    ones full, flashing as they light. Links draw on (dash offset), then a pulse runs along the current ones */
 svg.tour{pointer-events:none}
@@ -286,11 +305,11 @@ svg.reveal-frames .reveal .frame>g:has(>.crest):nth-of-type(n+3)>*{animation-del
 svg.reveal-frames .reveal .frame>g:has(>.crest):nth-of-type(n+4)>*{animation-delay:.81s}
 svg.reveal-frames .reveal .frame>g:has(>.crest):nth-of-type(n+5)>*{animation-delay:.94s}
 @keyframes rv-crest{from{transform:scale(0)}}
-/* legendary: spins in bigger, the corner arches unfold after the crests, the glow blooms (and .jflash) */
-svg.reveal-frames .reveal .frame.legendary{animation:rv-legend 1.1s cubic-bezier(.2,.8,.2,1) both}
-@keyframes rv-legend{0%{opacity:0;transform:scale(1.8) rotate(-8deg)}55%{opacity:1;transform:scale(1);filter:brightness(3)}100%{filter:brightness(1)}}
-svg.reveal-frames .reveal .frame-under{transform-box:fill-box;transform-origin:center;animation:rv-under .6s cubic-bezier(.3,1.5,.5,1) 1.1s both}
+/* legendary: spins in bigger and lands with a burst (.jburst), the corner arches unfold after the crests, the glow blooms */
+svg.reveal-frames .reveal .frame.legendary{animation:rv-legend .55s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rv-legend{0%{opacity:0;transform:scale(1.8) rotate(-8deg)}44%{opacity:1;transform:scale(1);filter:brightness(2.4)}100%{filter:brightness(1)}}
+svg.reveal-frames .reveal .frame-under{transform-box:fill-box;transform-origin:center;animation:rv-under .6s cubic-bezier(.3,1.5,.5,1) .45s both} /* just after the frame lands, alongside the crests */
 @keyframes rv-under{from{opacity:0;transform:scale(.6)}}
-svg.reveal-frames .reveal .glow{transform-box:fill-box;transform-origin:center;animation:rv-glow 1.6s ease-out .4s both}
-@keyframes rv-glow{0%{opacity:0;transform:scale(.6)}40%{opacity:1;transform:scale(1.9)}100%{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){svg.tour *,#journey *{animation:none!important}}
+svg.reveal-frames .reveal .glow{transform-box:fill-box;transform-origin:center;animation:rv-glow .9s ease-out .24s both}
+@keyframes rv-glow{0%{opacity:0;transform:scale(.8)}30%{opacity:1;transform:scale(1.25)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){svg.tour *,#journey *{animation:none!important}.jburst{display:none}}

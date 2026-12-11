@@ -146,7 +146,7 @@ export function openJourney(graph, threshold, view) {
   root.innerHTML = `<button class="jclose" title="Close (Esc)" aria-label="Close the journey">×</button><div class="jpins"></div>
     <div class="jtime" aria-live="polite"></div>
     <div class="jcap"><p class="jnote"></p><ul class="jlist" aria-live="polite"></ul></div>
-    <div class="jctl"><button class="jprev" aria-label="Previous step">‹</button><button class="jplay">Pause</button><button class="jnext" aria-label="Next step">›</button><span class="jpos"></span></div>`;
+    <div class="jctl"><button class="jprev" aria-label="Previous step"><svg class="ic" viewBox="0 0 24 24"><use href="#i-prev"/></svg></button><button class="jplay" aria-label="Pause"><svg class="ic" viewBox="0 0 24 24"><use href="#i-pause"/></svg></button><button class="jnext" aria-label="Next step"><svg class="ic" viewBox="0 0 24 24"><use href="#i-next"/></svg></button><span class="jpos"></span></div>`;
   document.body.classList.add('cinema');
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
   const S = stage(view.svg), cap = root.querySelector('.jcap'), pins = root.querySelector('.jpins'), time = root.querySelector('.jtime');
@@ -157,6 +157,15 @@ export function openJourney(graph, threshold, view) {
     const [a, b] = [st[0].n.first, st.at(-1).n.first].map(t => new Date(t)), mon = d => d.toLocaleString('en', { month: 'short', timeZone: 'UTC' });
     if (fmtMonth(a) === fmtMonth(b)) return fmtMonth(a);
     return a.getUTCFullYear() === b.getUTCFullYear() ? `${mon(a)} – ${mon(b)} ${b.getUTCFullYear()}` : `${mon(a)} ${a.getUTCFullYear()} – ${mon(b)} ${b.getUTCFullYear()}`;
+  };
+  // a legendary find: a quick round flash and a ring of sparks from the card as its frame lands. Plain divs on
+  // CSS animations, a dozen of them, removed after a second
+  const burst = n => { // where the camera puts the card (the frame itself is mid-animation, scaled up)
+    const { t, P } = view.cam(), [x, y] = t.apply([n.x, n.y]), b = root.appendChild(document.createElement('div'));
+    b.className = 'jburst'; b.style.cssText = `left:${x}px;top:${y}px;--s:${P * t.k}px`;
+    b.innerHTML = '<i class="core"></i><i class="ring"></i>' + Array.from({ length: 14 }, (_, k) =>
+      `<i class="spark" style="--a:${(k / 14 + Math.random() * 0.04) * 360}deg;--d:${0.75 + Math.random() * 0.55}"></i>`).join('');
+    setTimeout(() => b.remove(), 1800);
   };
   const srcsOf = s => (S.into.get(s.n.id) ?? []).map(g => g.__data__).sort((a, b) => b.weight - a.weight).map(e => e.s);
   const setAll = upTo => S.instant(() => steps.forEach((x, j) => x.forEach(s => { S.set(s.n.id, j < upTo ? 3 : 0, true); S.reveal(s.n.id, j < upTo); })));
@@ -197,7 +206,9 @@ export function openJourney(graph, threshold, view) {
     time.textContent = fmtRange(st);
     const lead = [...st].sort((a, b) => (RANK[b.n.rarity] ?? -1) - (RANK[a.n.rarity] ?? -1))[0];
     cap.querySelector('.jlist').innerHTML = st.map(s => transition(s, srcsOf(s))).join('');
-    cap.querySelector('.jnote').innerHTML = [st.length === 1 && lead.n.firstTrack && `${esc(lead.n.firstTrack)} was the way in.`,
+    const note = cap.querySelector('.jnote');
+    note.classList.add('wait'); // takes its space now (the framing), shows once its artist's links have drawn in
+    note.innerHTML = [st.length === 1 && lead.n.firstTrack && `${esc(lead.n.firstTrack)} was the way in.`,
       flare(lead.n) && `${chip(lead.n)} ${esc(lead.n.name)}: ${flare(lead.n)}`].filter(Boolean).join(' ');
     cap.hidden = false;
     const { W, H, P, k0 } = view.cam(), bottom = cap.getBoundingClientRect().top - 12, kMin = JOURNEY.minPortrait(W, H) / P;
@@ -215,24 +226,24 @@ export function openJourney(graph, threshold, view) {
     if (my !== token) return;
     pinOffscreen(st, bottom);
     const lit = new Set(); S.sources(lit);
-    for (const s of st) { // links draw in from their lit starting points; the artist lights up, its frame revealed, as they arrive
+    const rows = cap.querySelectorAll('.jlist li'), cur = j => rows.forEach((li, k) => li.classList.toggle('cur', k === j));
+    for (const [j, s] of st.entries()) { // links draw in from their lit starting points; the artist lights up, its frame revealed, as they arrive
       for (const src of srcsOf(s)) lit.add(src.id);
-      S.sources(lit); S.set(s.n.id, 1);
+      S.sources(lit); S.set(s.n.id, 1); cur(j); // its row stands out while it happens
       setTimeout(() => {
         if (my !== token) return;
         S.set(s.n.id, 2); S.reveal(s.n.id, true, true);
-        if (s.n.rarity === 'legendary' && S.frames) { // and the screen flashes gold
-          const f = root.appendChild(Object.assign(document.createElement('div'), { className: 'jflash' }));
-          setTimeout(() => f.remove(), 2000);
-        }
+        if (s === lead) note.classList.remove('wait');
+        if (s.n.rarity === 'legendary' && S.frames) burst(s.n);
       }, S.into.get(s.n.id)?.length ? JOURNEY.DRAW : 0);
       await sleep(JOURNEY.STAGGER + (S.frames ? JOURNEY.REVEAL[s.n.rarity] ?? 0 : 0)); if (my !== token) return;
     }
+    cur(-1);
     if (playing) timer = setTimeout(() => go(i + 1), JOURNEY.HOLD);
   };
 
   const play = root.querySelector('.jplay');
-  play.onclick = () => { playing = !playing; play.textContent = playing ? 'Pause' : 'Play'; if (playing) go(i + 1); else clearTimeout(timer); };
+  play.onclick = () => { playing = !playing; play.setAttribute('aria-label', playing ? 'Pause' : 'Play'); play.querySelector('use').setAttribute('href', playing ? '#i-pause' : '#i-play'); if (playing) go(i + 1); else clearTimeout(timer); };
   root.querySelector('.jprev').onclick = () => go(i - 1);
   root.querySelector('.jnext').onclick = () => go(i + 1);
   root.querySelector('.jclose').onclick = closeJourney;

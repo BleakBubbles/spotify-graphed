@@ -34,6 +34,9 @@ assert.match(route({ x: 0, y: 400 }, { x: 10, y: 0 }, 60, 10, () => 20), /^M0,32
 // rarity crests are the ports: links start at the earlier artist's crest tip and end (arrow included) at the later one's
 assert.match(route({ x: 0, y: 0 }, { x: 400, y: 50 }, 60, 10, () => 0, () => 11), /^M71,0.*L319,50$/);
 assert.ok(!/NaN/.test(route({ x: 0, y: 0 }, { x: 400, y: 0 }, 60)), 'straight edge has no NaN');
+// diagonal neighbours, too close to jog between: out of a's right edge, across, then down into b's top (not backwards)
+assert.match(route({ x: 0, y: 0 }, { x: 106, y: 130 }, 55, 10), /^M55,0.*L106,65$/);
+assert.match(route({ x: 0, y: 130 }, { x: 106, y: 0 }, 55, 10), /^M55,130.*L106,99$/); // and up into b's label
 console.log('routing ok');
 
 // genre lanes: top to bottom in order of discovery, then "other", then "untagged"
