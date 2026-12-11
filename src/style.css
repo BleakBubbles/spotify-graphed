@@ -128,3 +128,89 @@ main{position:relative;overflow:hidden}
 #view-btns{position:absolute;right:16px;bottom:52px;z-index:1;display:flex;gap:8px}
 #view-btns button{background:var(--card);border-color:transparent}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ---- Journey (journey.js): a full-screen tour over the graph itself ---- */
+.cinema>header,.cinema #view-btns{display:none}
+body.cinema{grid-template-rows:1fr} /* the graph takes the first row once the header is gone */
+#journey{position:fixed;inset:0;z-index:50;color:var(--ink);pointer-events:none}
+#journey :is(.jclose,.jctl,.jfin){pointer-events:auto}
+.jclose{position:absolute;top:14px;right:16px;width:40px;height:40px;min-height:0;padding:0;font-size:24px;line-height:1;background:#ffffff1a;border:0}
+.jkick{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.jtier{display:inline-block;vertical-align:middle;margin-left:4px;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+  background:var(--metal);color:var(--ink);border-radius:4px;padding:3px 7px}
+/* a small cover (pins, summary); its rarity frame is a border in the tier's metal */
+.jcard{width:var(--s);height:var(--s);flex:none;background:var(--card);display:grid;place-items:center;overflow:hidden;box-shadow:0 10px 30px #000a}
+.jcard img{width:100%;height:100%;object-fit:cover;display:block}
+.jcard span{font-weight:800;color:#777;font-size:calc(var(--s) * .3)}
+.jcard[style*="--metal"]{outline:var(--bw) solid var(--metal);outline-offset:calc(var(--bw) * -1)}
+@keyframes jup{from{opacity:0;transform:translateY(24px)}}
+/* the caption: one line per new artist, each lighting up with its artist; laid out unseen (.wait) while the
+   camera frames the space above it */
+.jcap{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);width:min(620px,92vw);box-sizing:border-box;
+  background:#121212e6;border:1px solid #ffffff1a;border-radius:16px;padding:16px 20px;box-shadow:0 12px 40px #000c}
+.jcap[hidden]{display:none}
+.jcap.wait{visibility:hidden}
+.jcap.in{animation:jcap .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes jcap{from{opacity:0;transform:translate(-50%,16px)}}
+.jcap ul{list-style:none;margin:8px 0 6px;padding:0;display:grid;gap:4px}
+.jcap li{font-size:19px;line-height:1.25;opacity:.18;transition:opacity .4s}
+.jcap li.on{opacity:1}
+.jcap p{margin:0;color:#b3b3b3}
+.jcap p:empty{display:none}
+.jctl{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:#181818f2;border-radius:500px;padding:6px 10px}
+.jctl button{min-height:0;padding:6px 14px}
+.jpos{color:var(--muted);font-size:13px;font-weight:700;padding:0 6px}
+/* a starting point the camera couldn't fit, pinned at the screen's edge, its arrow pointing the way */
+.jpin{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;animation:jup .5s both}
+.jpin span{font-size:12px;font-weight:700;color:#ddd;max-width:110px;text-align:center;line-height:1.2}
+.jpin i{position:absolute;left:50%;top:18px;width:0;height:0;border:7px solid transparent;border-left:10px solid var(--ink);
+  transform:translate(-50%,-50%) rotate(var(--a)) translateX(30px)}
+/* the ending's summary, beside the whole lit map */
+.jfin{position:absolute;left:24px;top:24px;max-width:min(560px,calc(100vw - 48px));box-sizing:border-box;background:#121212ee;border:1px solid #ffffff1a;border-radius:16px;padding:22px;animation:jup .6s both}
+.jsum{display:flex;flex-direction:column;gap:18px}
+.jsum h2{font-size:clamp(32px,5vw,52px);margin:0;line-height:1.05}
+.jrow{display:flex;gap:16px;align-items:center}
+.jrow p,.jchain{margin:0;font-size:18px;color:#ddd}
+.jflash{position:absolute;inset:0;background:#f2bd40;animation:jflash 1.5s ease-out .5s both} /* a legendary find */
+@keyframes jflash{0%{opacity:0}12%{opacity:.16}100%{opacity:0}}
+/* the graph during the tour: dark until reached; lit artists stay at half strength (the trail), the current
+   ones full, flashing as they light. Links draw on (dash offset), then a pulse runs along the current ones */
+svg.tour{pointer-events:none}
+svg.tour .node{opacity:.07;transition:opacity .6s}
+svg.tour .node.seen{opacity:.5}
+svg.tour .node.now{opacity:1}
+svg.tour .node.now .ring{stroke:var(--ink);stroke-width:3px}
+svg.tour .node.flash .stack{animation:jlight 1s ease-out}
+@keyframes jlight{from{filter:brightness(2.4)}}
+svg.tour .edge{opacity:0;transition:opacity .4s}
+svg.tour .edge.on{opacity:.3}
+svg.tour .edge.hot{opacity:1}
+svg.tour .edge .line{stroke-dasharray:calc(var(--len) * 1px);stroke-dashoffset:calc(var(--len) * 1px);transition:stroke-dashoffset var(--draw) cubic-bezier(.4,0,.2,1)}
+svg.tour .edge.drawn .line{stroke-dashoffset:0}
+svg.tour .edge:not(.done) .line{marker-end:none}
+svg.tour .pulse{display:none;fill:none;stroke:var(--ink);stroke-linecap:round}
+svg.tour .edge.hot.done .pulse{display:inline;stroke-dasharray:28px calc(var(--len) * 1px + 28px);animation:jpulse 2.6s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes jpulse{0%{stroke-dashoffset:28px}55%,100%{stroke-dashoffset:calc(var(--len) * -1px)}}
+svg.tour.instant *{transition:none!important}
+/* frame reveals: hidden until the artist is reached, then each tier adds to the last */
+svg.reveal-frames .node:not(.revealed) :is(.frame,.frame-under,.glow){opacity:0}
+svg.reveal-frames .reveal .frame{transform-box:fill-box;transform-origin:center}
+svg.reveal-frames .reveal .frame.uncommon{animation:rv-in .5s cubic-bezier(.2,.8,.2,1) both} /* settles in */
+@keyframes rv-in{from{opacity:0;transform:scale(1.15)}}
+svg.reveal-frames .reveal .frame.rare{animation:rv-drop .7s cubic-bezier(.2,.8,.2,1) both} /* drops in from further out, flashing */
+@keyframes rv-drop{0%{opacity:0;transform:scale(1.4)}60%{opacity:1;transform:scale(1);filter:brightness(2.2)}100%{filter:brightness(1)}}
+svg.reveal-frames .reveal .frame.epic{animation:rv-drop .8s cubic-bezier(.2,.8,.2,1) both} /* then its crests pop out in turn */
+svg.reveal-frames .reveal .frame:is(.epic,.legendary)>g:has(>.crest)>*{transform-box:fill-box;transform-origin:50% 100%;animation:rv-crest .45s cubic-bezier(.3,1.6,.5,1) both}
+svg.reveal-frames .reveal .frame>g:has(>.crest):nth-of-type(n+2)>*{animation-delay:.55s}
+svg.reveal-frames .reveal .frame>g:has(>.crest):nth-of-type(n+3)>*{animation-delay:.68s}
+svg.reveal-frames .reveal .frame>g:has(>.crest):nth-of-type(n+4)>*{animation-delay:.81s}
+svg.reveal-frames .reveal .frame>g:has(>.crest):nth-of-type(n+5)>*{animation-delay:.94s}
+@keyframes rv-crest{from{transform:scale(0)}}
+/* legendary: spins in bigger, the corner arches unfold after the crests, the glow blooms (and .jflash) */
+svg.reveal-frames .reveal .frame.legendary{animation:rv-legend 1.1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rv-legend{0%{opacity:0;transform:scale(1.8) rotate(-8deg)}55%{opacity:1;transform:scale(1);filter:brightness(3)}100%{filter:brightness(1)}}
+svg.reveal-frames .reveal .frame-under{transform-box:fill-box;transform-origin:center;animation:rv-under .6s cubic-bezier(.3,1.5,.5,1) 1.1s both}
+@keyframes rv-under{from{opacity:0;transform:scale(.6)}}
+svg.reveal-frames .reveal .glow{transform-box:fill-box;transform-origin:center;animation:rv-glow 1.6s ease-out .4s both}
+@keyframes rv-glow{0%{opacity:0;transform:scale(.6)}40%{opacity:1;transform:scale(1.9)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){svg.tour *,#journey *{animation:none!important}}

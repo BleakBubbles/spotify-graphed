@@ -43,6 +43,7 @@ To try the function locally: `npm run build`, then `npx wrangler pages dev dist`
 | `src/layout.js` | One-time layout: x = first listen, y = force simulation (genre lanes and strong same-genre links). Tunables in `LAYOUT` |
 | `src/render.js` | SVG drawing: endless grid, portraits, orthogonal links, zoom, slider, hover, song flyout. Tunables in `STYLE` |
 | `src/demo.js` | Synthetic listener and fake enrichment data |
+| `src/journey.js` | The Journey: a full-screen tour of your discovery on the graph itself. Tunables in `JOURNEY` |
 
 ### Link weight (confidence)
 
@@ -68,6 +69,7 @@ The similar-artist score is ListenBrainz's session-based score, scaled so each a
 - **Layout:** only high-confidence links (≥ 0.35, top 3 incoming per artist, same lane) act as springs. Cross-genre links are drawn but don't pull artists out of their lanes.
 - **Hover an artist:** its stack lifts and fans out. **Hover a link:** it brightens. Hover only shows what can be clicked.
 - **Click a link:** it and its two artists stay lit, everything else dims, and a card beside it shows how confident the link is and why. One thing is open at a time: clicking one of its artists opens that artist instead.
+- **Play your journey:** a full-screen tour of the graph in steps. The graph goes dark; each step's new artists and where their links start are framed, links draw on, artists light up and their rarity frames are revealed (grander the rarer), and the lit trail builds up until it ends on the whole map with a summary.
 - **On a phone:** controls are under **Options**; tap an artist to open it, pinch to zoom.
 - **Click an artist:** its links go to full opacity, everything else dims, its details appear in a card on the other side of it from its songs, and the cards behind it fly out of the stack, in a straight column up or down (whichever side has more room), in the order you first heard them: up to 5, or 4 plus "+N more". The view doesn't move; pan to see cards past the edge. The details card belongs to the graph: it pans and zooms with it and stays with the artist when you pan away. The artist and its links stay as they are; everything else dims, as on hover. The artist card itself is the song you found them through; hover a song to see its real date on the time axis. Click outside, click the artist again or press Esc to close.
 

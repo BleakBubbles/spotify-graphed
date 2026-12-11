@@ -6,12 +6,13 @@ import { renderGraph, stackAlbums } from './render.js';
 import { demoData, addDemoCovers } from './demo.js';
 import { fetchCovers } from './covers.js';
 import { unzip } from './unzip.js';
+import { openJourney } from './journey.js';
 
 const $ = id => document.getElementById(id);
 const els = {
   files: $('files'), drop: $('drop'), fileNote: $('file-note'), topN: $('top-n'),
   build: $('build'), demo: $('demo'), status: $('status'), slider: $('threshold'), tval: $('threshold-val'),
-  ecount: $('edge-count'), hideUnlinked: $('hide-unlinked'), hideRedundant: $('hide-redundant'), showFrames: $('show-frames'), svg: $('graph'), tip: $('tip'), empty: $('empty'), fit: $('fit'), home: $('home'),
+  ecount: $('edge-count'), hideUnlinked: $('hide-unlinked'), hideRedundant: $('hide-redundant'), showFrames: $('show-frames'), svg: $('graph'), tip: $('tip'), empty: $('empty'), fit: $('fit'), home: $('home'), playJourney: $('play-journey'),
 };
 
 let records = [];
@@ -51,6 +52,8 @@ function show(artists, enrich, label, note = '') {
   view?.destroy();
   els.empty.hidden = true;
   view = renderGraph(els.svg, els.tip, graph, layout);
+  els.playJourney.hidden = false;
+  els.playJourney.onclick = () => openJourney(graph, +els.slider.value, view);
   const count = c => { els.ecount.textContent = `${c} of ${graph.edges.length} links`; };
   view.setHideRedundant(els.hideRedundant.checked);
   count(view.setThreshold(+els.slider.value));

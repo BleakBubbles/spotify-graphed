@@ -124,3 +124,20 @@ import { redundantLinks } from '../src/graph.js';
   for (const e of gone) assert.ok(redundantLinks([...kept, e]).has(e));
   console.log(`redundant links ok: ${gone.size} of ${vis.length} visible links at 0.25 are redundant`);
 }
+
+// journey: the story in first-listen order, and steps grouped by density
+import { buildJourney, chunkSteps, JOURNEY } from '../src/journey.js';
+{
+  layoutGraph(g); // the steps need positions
+  const J = buildJourney(g, 0.25);
+  assert.equal(J.steps.length, g.nodes.length);
+  assert.ok(J.steps.every((s, i) => !i || J.steps[i - 1].n.first <= s.n.first));
+  for (let i = 1; i < J.chain.length; i++) assert.equal(J.steps.find(s => s.n === J.chain[i]).from, J.chain[i - 1]); // a real path
+  const steps = chunkSteps(J.steps, { W: 885, H: 936, P: 120 });
+  assert.deepEqual(steps.flat(), J.steps); // every artist once, in order
+  for (const st of steps) {
+    assert.ok(st.length <= JOURNEY.MAX_N);
+    for (let i = 1; i < st.length; i++) assert.ok(st[i].n.first - st[i - 1].n.first < JOURNEY.GAP_DAYS * 864e5);
+  }
+  console.log(`journey ok: ${J.steps.length} artists in ${steps.length} steps, longest path ${J.chain.length}`);
+}
