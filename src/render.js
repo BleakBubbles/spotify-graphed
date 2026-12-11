@@ -37,8 +37,10 @@ export const STYLE = {
   // the frame as the card moves on screen (pan, zoom). Shinier tiers: stronger, sharper. glints = how many
   // little stars twinkle on the frame at rest. pane = [strength, half-width] of the same light's reflection in
   // the pane over the art: much fainter and broader than the frame's so the cover stays readable; plastic on
-  // uncommon up to crystal on legendary (stronger, sharper). No shadow falls on the art, so the cover
-  // shows as it is.
+  // uncommon up to crystal on legendary (stronger, sharper). The frame casts a faint, short shadow onto the
+  // art just inside it (INSET_SHADOW, INSET_DEPTH), light enough that the cover still shows as it is.
+  INSET_SHADOW: 0.3,   // how dark that shadow is where it starts, at the frame's inner edge (was 0.55, too recessed)
+  INSET_DEPTH: 5,      // how far it reaches into the art (was 8)
   LIGHT_DISTANCE: 150, // how close the light over the screen centre is (screen px): closer = the sheen sweeps faster as you pan
   FRAMES: {
     uncommon:  { w: 4, metal: ['#f2f4f6', '#aab2bb', '#5f6872'], sheen: [0.3, 0.08], pane: [0.1, 0.3] },
@@ -174,6 +176,14 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   // below, plus one shared highlight band that sweeps round legendary frames
   // Per tier also: the frame band as a clip path (cards are centred on 0,0, so one serves every card of the
   // tier) and the sheen, a soft diagonal band of light across a big square that's slid around under the clip
+  // the inset shadow: four strips along the frame's inner edges, each fading from dark to clear (gradients, no
+  // blur filter, so it costs nothing extra on pan and zoom)
+  for (const [id, x2, y2] of [['top', 0, 1], ['bottom', 0, -1], ['left', 1, 0], ['right', -1, 0]]) {
+    const g = defs.append('linearGradient').attr('id', `inset-${id}`)
+      .attr('x1', x2 < 0 ? 1 : 0).attr('y1', y2 < 0 ? 1 : 0).attr('x2', x2 < 0 ? 0 : x2).attr('y2', y2 < 0 ? 0 : y2);
+    g.append('stop').attr('offset', 0).attr('stop-color', '#000').attr('stop-opacity', STYLE.INSET_SHADOW);
+    g.append('stop').attr('offset', 1).attr('stop-color', '#000').attr('stop-opacity', 0);
+  }
   for (const [tier, { w, crest, corners, pane, sheen: [strength, half] }] of Object.entries(STYLE.FRAMES)) {
     const q = R - w, clip = defs.append('clipPath').attr('id', `band-${tier}`); // the frame, crests included
     defs.append('clipPath').attr('id', `pane-${tier}`).append('rect').attr('x', -q).attr('y', -q).attr('width', 2 * q).attr('height', 2 * q);
@@ -333,8 +343,11 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     const T = STYLE.FRAMES[tier], w = T.w, q = R - w, m = R - w / 2; // inner edge, frame centre line (glints)
     const band = `${shape}M${-q},${-q}v${2 * q}h${2 * q}v${-2 * q}Z`; // the frame: card square minus its inside
     const f = card.append('g').attr('class', `frame ${tier}`);
-    // the pane over the art: the glass catches the same light, faintly
+    // the pane over the art: a faint shadow from the frame, and the glass catches the same light, faintly
     const pane = f.append('g').attr('class', 'pane').attr('clip-path', `url(#pane-${tier})`);
+    const D = STYLE.INSET_DEPTH;
+    for (const [id, x, y, wd, ht] of [['top', -q, -q, 2 * q, D], ['bottom', -q, q - D, 2 * q, D], ['left', -q, -q, D, 2 * q], ['right', q - D, -q, D, 2 * q]])
+      pane.append('rect').attr('x', x).attr('y', y).attr('width', wd).attr('height', ht).attr('fill', `url(#inset-${id})`);
     pane.append('rect').attr('class', 'sheen')
       .attr('x', -2 * P).attr('y', -2 * P).attr('width', 4 * P).attr('height', 4 * P).attr('fill', `url(#pane-sheen-${tier})`);
     // the legendary sweep crosses the glass too, fainter; card-sized so it shares the frame's gradient box and moves as one band
