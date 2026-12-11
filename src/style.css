@@ -223,19 +223,20 @@ main{position:relative;overflow:hidden}
 .jcard span{font-weight:800;color:#777;font-size:calc(var(--s) * .3)}
 .jcard[style*="--metal"]{outline:var(--bw) solid var(--metal);outline-offset:calc(var(--bw) * -1)}
 @keyframes jup{from{opacity:0;transform:translateY(24px)}}
-/* the caption: one line per new artist, each lighting up with its artist; laid out unseen (.wait) while the
-   camera frames the space above it */
-.jcap{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);width:min(620px,92vw);box-sizing:border-box;
-  background:#121212e6;border:1px solid #ffffff1a;border-radius:16px;padding:16px 20px;box-shadow:0 12px 40px #000c}
+/* always shown, clearly: the time (top left) and the step's transitions (bottom), at once and the whole step long.
+   Commentary is its own line above the list. The caption is laid out before the camera moves, so the framing
+   uses only the space above it */
+.jtime{position:absolute;left:24px;top:18px;font-size:clamp(28px,4vw,44px);font-weight:900;letter-spacing:-.03em;line-height:1;
+  background:#121212e6;border-radius:12px;padding:10px 16px;box-shadow:0 12px 40px #000c}
+.jtime:empty{display:none}
+.jcap{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);width:min(620px,92vw);display:grid;gap:8px}
 .jcap[hidden]{display:none}
-.jcap.wait{visibility:hidden}
-.jcap.in{animation:jcap .5s cubic-bezier(.2,.8,.2,1) both}
-@keyframes jcap{from{opacity:0;transform:translate(-50%,16px)}}
-.jcap ul{list-style:none;margin:8px 0 6px;padding:0;display:grid;gap:4px}
-.jcap li{font-size:19px;line-height:1.25;opacity:.18;transition:opacity .4s}
-.jcap li.on{opacity:1}
-.jcap p{margin:0;color:#b3b3b3}
-.jcap p:empty{display:none}
+.jnote{margin:0;justify-self:center;max-width:100%;font-size:14px;color:#b3b3b3;background:#121212e6;border-radius:500px;padding:6px 14px}
+.jnote:empty{display:none}
+.jlist{list-style:none;margin:0;padding:14px 20px;display:grid;gap:6px;background:#121212e6;border:1px solid #ffffff1a;border-radius:16px;box-shadow:0 12px 40px #000c}
+.jlist li{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;font-size:19px;line-height:1.3}
+.jfrom{color:#b3b3b3}
+.jarr{color:var(--muted)}
 .jctl{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:#181818f2;border-radius:500px;padding:6px 10px}
 .jctl button{min-height:0;padding:6px 14px}
 .jpos{color:var(--muted);font-size:13px;font-weight:700;padding:0 6px}
@@ -245,7 +246,7 @@ main{position:relative;overflow:hidden}
 .jpin i{position:absolute;left:50%;top:18px;width:0;height:0;border:7px solid transparent;border-left:10px solid var(--ink);
   transform:translate(-50%,-50%) rotate(var(--a)) translateX(30px)}
 /* the ending's summary, beside the whole lit map */
-.jfin{position:absolute;left:24px;top:24px;max-width:min(560px,calc(100vw - 48px));box-sizing:border-box;background:#121212ee;border:1px solid #ffffff1a;border-radius:16px;padding:22px;animation:jup .6s both}
+.jfin{position:absolute;left:24px;top:96px;max-width:min(560px,calc(100vw - 48px));box-sizing:border-box;background:#121212ee;border:1px solid #ffffff1a;border-radius:16px;padding:22px;animation:jup .6s both}
 .jsum{display:flex;flex-direction:column;gap:18px}
 .jsum h2{font-size:clamp(32px,5vw,52px);margin:0;line-height:1.05}
 .jrow{display:flex;gap:16px;align-items:center}
@@ -257,7 +258,7 @@ main{position:relative;overflow:hidden}
 svg.tour{pointer-events:none}
 svg.tour .node{opacity:.07;transition:opacity .6s}
 svg.tour .node.seen{opacity:.5}
-svg.tour .node.now{opacity:1}
+svg.tour .node.now,svg.tour .node.src{opacity:1} /* the current step's artists and where their links start */
 svg.tour .node.now .ring{stroke:var(--ink);stroke-width:3px}
 svg.tour .node.flash .stack{animation:jlight 1s ease-out}
 @keyframes jlight{from{filter:brightness(2.4)}}

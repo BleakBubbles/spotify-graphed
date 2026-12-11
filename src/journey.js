@@ -66,16 +66,9 @@ export function chunkSteps(steps, { W, H, P }) {
 }
 
 // ---------- words and cards ----------
-// every link in that's drawn, strongest first: "From A and B to C."
-function lineAll(s, srcs) {
-  const b = n => `<b>${esc(n.name)}</b>`;
-  if (s.i === 0) return `It started with ${b(s.n)}.`;
-  if (!srcs.length) return `${b(s.n)}, out of nowhere.`;
-  const from = srcs.length === 1 ? b(srcs[0]) : srcs.length === 2 ? `${b(srcs[0])} and ${b(srcs[1])}` : `${b(srcs[0])}, ${b(srcs[1])} and ${srcs.length - 2} more`;
-  return `From ${from} to ${b(s.n)}.`;
-}
-const flare = n => (RANK[n.rarity] ?? 0) >= 2
-  ? `${n.rarity === 'legendary' ? 'A legendary find. ' : ''}Only ${fmtN(n.listeners)} people on ListenBrainz listen to them.` : '';
+// a transition, nothing else: every drawn link in, strongest first, then the artist ("A, B → C"; just "C" with none)
+const transition = (s, srcs) => `<li>${srcs.length ? `<span class="jfrom">${srcs.map(n => esc(n.name)).join(', ')}</span><span class="jarr">→</span>` : ''}<b>${esc(s.n.name)}</b></li>`;
+const flare = n => (RANK[n.rarity] ?? 0) >= 2 ? `only ${fmtN(n.listeners)} people on ListenBrainz listen to them.` : '';
 // a small cover, its rarity frame a border in the tier's metal (pins and the summary)
 function card(n, size) {
   const T = STYLE.FRAMES[n.rarity], cover = n.albums?.get(n.tracks?.get(n.firstTrack)?.album)?.cover ?? n.image;
@@ -108,7 +101,7 @@ function stage(svg) {
     line.after(pulse);
     const t = g.__data__.target; if (!into.has(t)) into.set(t, []); into.get(t).push(g);
   });
-  const CLASSES = ['seen', 'now', 'flash', 'on', 'hot', 'drawn', 'done', 'revealed', 'reveal'];
+  const CLASSES = ['seen', 'now', 'flash', 'on', 'hot', 'drawn', 'done', 'revealed', 'reveal', 'src'];
   return {
     node, into, frames,
     set(id, st, instant) { // instant: no animation (seeking)
@@ -124,6 +117,8 @@ function stage(svg) {
         }
       }
     },
+    // where the current step's links start: lit at full strength while the step lasts (null: none)
+    sources(ids) { node.forEach((g, id) => g.classList.toggle('src', !!ids?.has(id))); },
     // the rarity frame: hidden until its artist is reached; CSS animates the reveal by tier
     reveal(id, on, animate) {
       if (!frames) return;
@@ -149,14 +144,20 @@ export function openJourney(graph, threshold, view) {
   const J = buildJourney(graph, threshold, new Set([...view.svg.querySelectorAll('g.node.hidden')].map(g => g.__data__.id)));
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'journey' }));
   root.innerHTML = `<button class="jclose" title="Close (Esc)" aria-label="Close the journey">×</button><div class="jpins"></div>
-    <div class="jcap" aria-live="polite"></div>
+    <div class="jtime" aria-live="polite"></div>
+    <div class="jcap"><p class="jnote"></p><ul class="jlist" aria-live="polite"></ul></div>
     <div class="jctl"><button class="jprev" aria-label="Previous step">‹</button><button class="jplay">Pause</button><button class="jnext" aria-label="Next step">›</button><span class="jpos"></span></div>`;
   document.body.classList.add('cinema');
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
-  const S = stage(view.svg), cap = root.querySelector('.jcap'), pins = root.querySelector('.jpins');
+  const S = stage(view.svg), cap = root.querySelector('.jcap'), pins = root.querySelector('.jpins'), time = root.querySelector('.jtime');
   let steps, i = -1, playing = true, token = 0, timer;
 
-  const fmtRange = st => { const a = fmtMonth(st[0].n.first), b = fmtMonth(st.at(-1).n.first); return a === b ? a : `${a} – ${b}`; };
+  // "September 2019"; "Sep – Nov 2019" within a year; "Nov 2019 – Feb 2020" across one
+  const fmtRange = st => {
+    const [a, b] = [st[0].n.first, st.at(-1).n.first].map(t => new Date(t)), mon = d => d.toLocaleString('en', { month: 'short', timeZone: 'UTC' });
+    if (fmtMonth(a) === fmtMonth(b)) return fmtMonth(a);
+    return a.getUTCFullYear() === b.getUTCFullYear() ? `${mon(a)} – ${mon(b)} ${b.getUTCFullYear()}` : `${mon(a)} ${a.getUTCFullYear()} – ${mon(b)} ${b.getUTCFullYear()}`;
+  };
   const srcsOf = s => (S.into.get(s.n.id) ?? []).map(g => g.__data__).sort((a, b) => b.weight - a.weight).map(e => e.s);
   const setAll = upTo => S.instant(() => steps.forEach((x, j) => x.forEach(s => { S.set(s.n.id, j < upTo ? 3 : 0, true); S.reveal(s.n.id, j < upTo); })));
   // a starting point the camera couldn't fit: a pin where the line from the frame's centre to it leaves the frame
@@ -175,7 +176,8 @@ export function openJourney(graph, threshold, view) {
   };
   // the ending: zoom out to the whole lit map, with the summary beside it
   const finale = async my => {
-    setAll(steps.length); cap.hidden = true; pins.innerHTML = '';
+    setAll(steps.length); S.sources(null); cap.hidden = true; pins.innerHTML = '';
+    time.textContent = fmtRange([J.steps[0], J.steps.at(-1)]);
     await view.fitAnimated(2200);
     if (my !== token) return;
     root.appendChild(Object.assign(document.createElement('div'), { className: 'jfin', innerHTML: summary(J) }));
@@ -187,14 +189,17 @@ export function openJourney(graph, threshold, view) {
     if (k >= steps.length) { i = steps.length; return finale(my); }
     i = Math.max(0, k);
     const st = steps[i];
-    setAll(i); // everything before this step lit, everything from it on dark
+    setAll(i); S.sources(null); // everything before this step lit, everything from it on dark
     pins.innerHTML = '';
     root.querySelector('.jpos').textContent = `${i + 1} / ${steps.length}`;
-    // the caption first, laid out but unseen, so the camera knows how much screen is left above it
+    // the time and the transitions show at once and stay; the caption is laid out first so the camera knows how
+    // much screen is left above it. Commentary (the way in, the rarest find) is apart from the list
+    time.textContent = fmtRange(st);
     const lead = [...st].sort((a, b) => (RANK[b.n.rarity] ?? -1) - (RANK[a.n.rarity] ?? -1))[0];
-    cap.innerHTML = `<div class="jkick">${esc(fmtRange(st))}</div><ul>${st.map(s => `<li>${lineAll(s, srcsOf(s))} ${chip(s.n)}</li>`).join('')}</ul>
-      <p>${st.length === 1 ? `${esc(lead.n.firstTrack)} was the way in. ` : ''}${flare(lead.n)}</p>`;
-    cap.hidden = false; cap.classList.remove('in'); cap.classList.add('wait');
+    cap.querySelector('.jlist').innerHTML = st.map(s => transition(s, srcsOf(s))).join('');
+    cap.querySelector('.jnote').innerHTML = [st.length === 1 && lead.n.firstTrack && `${esc(lead.n.firstTrack)} was the way in.`,
+      flare(lead.n) && `${chip(lead.n)} ${esc(lead.n.name)}: ${flare(lead.n)}`].filter(Boolean).join(' ');
+    cap.hidden = false;
     const { W, H, P, k0 } = view.cam(), bottom = cap.getBoundingClientRect().top - 12, kMin = JOURNEY.minPortrait(W, H) / P;
     // frame the new artists, then add starting points nearest first while they still fit at the zoom cap
     const box = extent(st, s => s.n.x).concat(extent(st, s => s.n.y)); // x0, x1, y0, y1
@@ -208,14 +213,14 @@ export function openJourney(graph, threshold, view) {
     // never closer than the default view; the cap limits starting points only, the step's own artists always fit
     await view.camera((box[0] + box[1]) / 2, (box[2] + box[3]) / 2, Math.min(k0, fitK(box)), JOURNEY.FLY, W / 2, bottom / 2);
     if (my !== token) return;
-    cap.classList.remove('wait'); void cap.offsetWidth; cap.classList.add('in');
     pinOffscreen(st, bottom);
-    const lis = cap.querySelectorAll('li');
-    for (const [j, s] of st.entries()) { // links draw in; the artist lights up, its frame revealed, as they arrive
-      S.set(s.n.id, 1);
+    const lit = new Set(); S.sources(lit);
+    for (const s of st) { // links draw in from their lit starting points; the artist lights up, its frame revealed, as they arrive
+      for (const src of srcsOf(s)) lit.add(src.id);
+      S.sources(lit); S.set(s.n.id, 1);
       setTimeout(() => {
         if (my !== token) return;
-        S.set(s.n.id, 2); S.reveal(s.n.id, true, true); lis[j].classList.add('on');
+        S.set(s.n.id, 2); S.reveal(s.n.id, true, true);
         if (s.n.rarity === 'legendary' && S.frames) { // and the screen flashes gold
           const f = root.appendChild(Object.assign(document.createElement('div'), { className: 'jflash' }));
           setTimeout(() => f.remove(), 2000);
