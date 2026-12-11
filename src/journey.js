@@ -29,9 +29,11 @@ const extent = (a, f) => [Math.min(...a.map(f)), Math.max(...a.map(f))];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------- the story, from the graph ----------
-export function buildJourney(graph, threshold) {
+// skip: ids of artists hidden on the map ("All artists" off), left out of the tour and the summary. They have no
+// link at the threshold, so no other artist's story runs through them
+export function buildJourney(graph, threshold, skip = new Set()) {
   const byId = new Map(graph.nodes.map(n => [n.id, n]));
-  const nodes = [...graph.nodes].sort((a, b) => a.first - b.first);
+  const nodes = graph.nodes.filter(n => !skip.has(n.id)).sort((a, b) => a.first - b.first);
   const steps = nodes.map((n, i) => { // what led here: the strongest visible link in
     const inn = graph.edges.filter(e => e.target === n.id && e.weight >= threshold).sort((a, b) => b.weight - a.weight)[0];
     return { n, i, from: inn ? byId.get(inn.source) : null };
@@ -95,7 +97,8 @@ const summary = J => `<div class="jsum">
 // Classes on the graph's own elements: the graph goes dark; per artist 0 dark, 1 links drawing in, 2 lit and
 // current (its links bright, a pulse running along them now and then), 3 lit (the trail)
 function stage(svg) {
-  svg.classList.add('tour', 'reveal-frames'); svg.style.setProperty('--draw', `${JOURNEY.DRAW}ms`);
+  const frames = !svg.classList.contains('no-frames'); // with frames off, artists just light up: nothing to reveal
+  svg.classList.add('tour'); if (frames) svg.classList.add('reveal-frames'); svg.style.setProperty('--draw', `${JOURNEY.DRAW}ms`);
   const node = new Map(), into = new Map();
   svg.querySelectorAll('g.node').forEach(g => node.set(g.__data__.id, g));
   svg.querySelectorAll('g.edge').forEach(g => {
@@ -107,7 +110,7 @@ function stage(svg) {
   });
   const CLASSES = ['seen', 'now', 'flash', 'on', 'hot', 'drawn', 'done', 'revealed', 'reveal'];
   return {
-    node, into,
+    node, into, frames,
     set(id, st, instant) { // instant: no animation (seeking)
       const g = node.get(id);
       g.classList.toggle('seen', st >= 2); g.classList.toggle('now', st === 2);
@@ -123,6 +126,7 @@ function stage(svg) {
     },
     // the rarity frame: hidden until its artist is reached; CSS animates the reveal by tier
     reveal(id, on, animate) {
+      if (!frames) return;
       const g = node.get(id);
       g.classList.toggle('revealed', on); g.classList.remove('reveal');
       if (on && animate && STYLE.FRAMES[g.__data__.rarity]) { void g.getBBox(); g.classList.add('reveal'); }
@@ -142,7 +146,7 @@ let current = null;
 export function openJourney(graph, threshold, view) {
   closeJourney();
   view.deselect();
-  const J = buildJourney(graph, threshold);
+  const J = buildJourney(graph, threshold, new Set([...view.svg.querySelectorAll('g.node.hidden')].map(g => g.__data__.id)));
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'journey' }));
   root.innerHTML = `<button class="jclose" title="Close (Esc)" aria-label="Close the journey">×</button><div class="jpins"></div>
     <div class="jcap" aria-live="polite"></div>
@@ -212,12 +216,12 @@ export function openJourney(graph, threshold, view) {
       setTimeout(() => {
         if (my !== token) return;
         S.set(s.n.id, 2); S.reveal(s.n.id, true, true); lis[j].classList.add('on');
-        if (s.n.rarity === 'legendary') { // and the screen flashes gold
+        if (s.n.rarity === 'legendary' && S.frames) { // and the screen flashes gold
           const f = root.appendChild(Object.assign(document.createElement('div'), { className: 'jflash' }));
           setTimeout(() => f.remove(), 2000);
         }
       }, S.into.get(s.n.id)?.length ? JOURNEY.DRAW : 0);
-      await sleep(JOURNEY.STAGGER + (JOURNEY.REVEAL[s.n.rarity] ?? 0)); if (my !== token) return;
+      await sleep(JOURNEY.STAGGER + (S.frames ? JOURNEY.REVEAL[s.n.rarity] ?? 0 : 0)); if (my !== token) return;
     }
     if (playing) timer = setTimeout(() => go(i + 1), JOURNEY.HOLD);
   };

@@ -133,6 +133,13 @@ import { buildJourney, chunkSteps, JOURNEY } from '../src/journey.js';
   assert.equal(J.steps.length, g.nodes.length);
   assert.ok(J.steps.every((s, i) => !i || J.steps[i - 1].n.first <= s.n.first));
   for (let i = 1; i < J.chain.length; i++) assert.equal(J.steps.find(s => s.n === J.chain[i]).from, J.chain[i - 1]); // a real path
+  { // artists hidden on the map ("All artists" off) are left out; nobody's story runs through them
+    const lone = g.nodes.filter(n => !g.edges.some(e => e.weight >= 0.7 && (e.source === n.id || e.target === n.id)));
+    assert.ok(lone.length > 0); // the demo has none at 0.25; 0.7 leaves some alone
+    const Js = buildJourney(g, 0.7, new Set(lone.map(n => n.id)));
+    assert.equal(Js.steps.length, g.nodes.length - lone.length);
+    assert.ok(Js.steps.every(s => !lone.includes(s.n) && !lone.includes(s.from)));
+  }
   const steps = chunkSteps(J.steps, { W: 885, H: 936, P: 120 });
   assert.deepEqual(steps.flat(), J.steps); // every artist once, in order
   for (const st of steps) {
