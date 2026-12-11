@@ -14,6 +14,8 @@ export const JOURNEY = {
   DRAW: 900,       // ms a link takes to draw on
   STAGGER: 450,    // ms between artists lighting up within a step
   REVEAL: { rare: 250, epic: 700, legendary: 1500 }, // extra ms after a frame reveal, so the grand ones aren't rushed
+  NICHE_MIN: 3,    // the end's "how niche you went" compares your first and last quarter of finds, each at least this many
+  NICHE_RATIO: 1.5, // ...and only says something when their median listener counts differ by at least this much
   // zoom caps, as the smallest portrait on screen (px), from the screen size; tune through use.
   // minPortrait: how far out the camera may go to show where links start (885×936 fits starting points 3 lanes up);
   // past it a starting point gets a pin at the screen's edge instead. stepPortrait: stricter, for how many new
@@ -38,16 +40,27 @@ export function buildJourney(graph, threshold, skip = new Set()) {
     const inn = graph.edges.filter(e => e.target === n.id && e.weight >= threshold).sort((a, b) => b.weight - a.weight)[0];
     return { n, i, from: inn ? byId.get(inn.source) : null };
   });
-  const depth = new Map(), opens = new Map();
-  for (const s of steps) {
-    depth.set(s.n.id, s.from ? depth.get(s.from.id) + 1 : 0);
-    if (s.from) opens.set(s.from.id, (opens.get(s.from.id) ?? 0) + 1);
-  }
-  const opener = [...opens].sort((a, b) => b[1] - a[1])[0];
-  const deepest = steps.reduce((a, b) => (depth.get(b.n.id) > depth.get(a.n.id) ? b : a));
-  const chain = []; for (let s = deepest; s; s = s.from && steps.find(x => x.n === s.from)) chain.unshift(s.n);
   const rarest = nodes.filter(n => n.listeners > 0).sort((a, b) => a.listeners - b.listeners)[0];
-  return { steps, chain, rarest, opener: opener && { n: byId.get(opener[0]), count: opener[1] }, first: nodes[0], last: nodes.at(-1) };
+  return { steps, rarest, niche: niche(nodes), genres: genres(nodes), first: nodes[0], last: nodes.at(-1) };
+}
+
+// how niche you went: the median listener count of your first quarter of finds against your last quarter's (only
+// artists with a known count). null when there are too few, or they're about the same
+export function niche(nodes) {
+  const known = nodes.filter(n => n.listeners > 0), q = Math.floor(known.length / 4);
+  if (q < JOURNEY.NICHE_MIN) return null;
+  const median = a => { const s = a.map(n => n.listeners).sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const from = median(known.slice(0, q)), to = median(known.slice(-q)), ratio = Math.max(from, to) / Math.min(from, to);
+  return ratio >= JOURNEY.NICHE_RATIO ? { from, to, ratio } : null;
+}
+
+// where you branched out: the genre lanes in the order you first heard them (the catch-alls "other" and
+// "untagged" aren't genres). null with fewer than two
+export function genres(nodes) {
+  const first = new Map();
+  for (const n of nodes) if (n.lane && n.lane !== 'other' && n.lane !== 'untagged' && !first.has(n.lane)) first.set(n.lane, n.first);
+  const order = [...first].sort((a, b) => a[1] - b[1]);
+  return order.length < 2 ? null : { start: order[0][0], count: order.length - 1, newest: order.at(-1)[0], since: order.at(-1)[1] };
 }
 
 // a step grows until its new artists would no longer fit on screen at the step zoom cap (in the half of the screen
@@ -78,13 +91,18 @@ function card(n, size) {
 }
 const chip = n => (RANK[n.rarity] ?? 0) >= 1 ? `<span class="jtier" style="--metal:${STYLE.FRAMES[n.rarity].metal[1]};--ink:${STYLE.FRAMES[n.rarity].metal[2]}">${n.rarity}</span>` : '';
 const span = J => { const m = Math.round((J.last.first - J.first.first) / (30.44 * 864e5)); return m >= 24 ? `${Math.round(m / 12)} years` : `${m} months`; };
+const upper1 = s => s[0].toUpperCase() + s.slice(1);
+const round2 = n => { const p = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); return Math.round(n / p) * p; }; // two significant figures
+const times = r => `${r >= 10 ? Math.round(r) : r.toFixed(1).replace(/\.0$/, '')}×`;
+const icon = id => `<span class="jicon"><svg class="ic" viewBox="0 0 24 24"><use href="#i-${id}"/></svg></span>`; // a tile the size of the rarest find's card
 const summary = J => `<div class="jsum">
     <div class="jkick">Your journey</div>
     <h2>${J.steps.length} artists in ${span(J)}.</h2>
+    ${J.genres ? `<div class="jrow">${icon('split')}<p>You started in <b>${esc(upper1(J.genres.start))}</b> and branched into ${J.genres.count} more genre${J.genres.count > 1 ? 's' : ''}. Newest: <b>${esc(upper1(J.genres.newest))}</b>, ${new Date(J.genres.since).getUTCFullYear()}.</p></div>` : ''}
+    ${J.niche ? `<div class="jrow">${icon(J.niche.to < J.niche.from ? 'down' : 'up')}<p>Your finds got <b>${times(J.niche.ratio)} more ${J.niche.to < J.niche.from ? 'niche' : 'mainstream'}</b>: from about ${fmtN(round2(J.niche.from))} listeners to ${fmtN(round2(J.niche.to))}.</p></div>` : ''}
     ${J.rarest ? `<div class="jrow">${card(J.rarest, 72)}<p>Your rarest find: <b>${esc(J.rarest.name)}</b>, ${fmtN(J.rarest.listeners)} listeners.</p></div>` : ''}
-    ${J.opener ? `<div class="jrow">${card(J.opener.n, 72)}<p><b>${esc(J.opener.n.name)}</b> opened the most doors: ${J.opener.count} artists built on them.</p></div>` : ''}
-    ${J.chain.length > 2 ? `<p class="jchain">Your longest path: ${J.chain.map(n => `<b>${esc(n.name)}</b>`).join(' → ')}</p>` : ''}
-  </div>`;
+    <div class="jacts"><button class="primary jdone"><svg class="ic" viewBox="0 0 24 24"><use href="#i-map"/></svg>Back to my map</button></div>
+  </div>`; // jacts: room for a Share button beside it later
 
 // ---------- the graph's state during the tour ----------
 // Classes on the graph's own elements: the graph goes dark; per artist 0 dark, 1 links drawing in, 2 lit and
@@ -191,7 +209,8 @@ export function openJourney(graph, threshold, view) {
     time.textContent = fmtRange([J.steps[0], J.steps.at(-1)]);
     await view.fitAnimated(2200);
     if (my !== token) return;
-    root.appendChild(Object.assign(document.createElement('div'), { className: 'jfin', innerHTML: summary(J) }));
+    const fin = root.appendChild(Object.assign(document.createElement('div'), { className: 'jfin', innerHTML: summary(J) }));
+    const done = fin.querySelector('.jdone'); done.onclick = closeJourney; done.focus();
   };
   const go = async k => {
     if (!steps) steps = chunkSteps(J.steps, view.cam());
@@ -228,10 +247,10 @@ export function openJourney(graph, threshold, view) {
     if (my !== token) return;
     pinOffscreen(st, bottom);
     const lit = new Set(); S.sources(lit);
-    const rows = cap.querySelectorAll('.jlist li'), cur = j => rows.forEach((li, k) => li.classList.toggle('cur', k === j));
+    const rows = cap.querySelectorAll('.jlist li');
     for (const [j, s] of st.entries()) { // links draw in from their lit starting points; the artist lights up, its frame revealed, as they arrive
       for (const src of srcsOf(s)) lit.add(src.id);
-      S.sources(lit); S.set(s.n.id, 1); cur(j); // its row stands out while it happens
+      S.sources(lit); S.set(s.n.id, 1); rows[j]?.classList.add('on'); // its row comes in as its links draw, and stays
       setTimeout(() => {
         if (my !== token) return;
         S.set(s.n.id, 2); S.reveal(s.n.id, true, true);
@@ -240,7 +259,6 @@ export function openJourney(graph, threshold, view) {
       }, S.into.get(s.n.id)?.length ? JOURNEY.DRAW : 0);
       await sleep(JOURNEY.STAGGER + (S.frames ? JOURNEY.REVEAL[s.n.rarity] ?? 0 : 0)); if (my !== token) return;
     }
-    cur(-1);
     if (playing) timer = setTimeout(() => go(i + 1), JOURNEY.HOLD);
   };
 
