@@ -20,7 +20,6 @@ export const STYLE = {
   FAR_PX: 40, // portraits smaller than this on screen drop the frames' fine detail and moving light (.far)
   MIN_PORTRAIT_PX: 110, // ...or fewer, so a portrait is at least this big on screen (phones: about 3 across)
   STACK_OFFSET: 4,     // how far each card behind the top one peeks out above it (world px)
-  HOVER_IN: 30, HOVER_OUT: 50, // ms; hover intent for link tooltips, matching the stacks' delays in style.css
   STACK_SPREAD: 10,    // ...and how far on hover, when the stack fans up to say "this opens"
   SONGS_SHOWN: 5,      // cards in an opened artist's song column; with more songs than that, the last is "+N more"
   SONG_STEP: 180,      // card centre to card centre along the flyout path: a card (LAYOUT.PORTRAIT), its name and date, and a gap
@@ -224,6 +223,8 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
 
   let threshold = 0.25, transform = d3.zoomIdentity, hovered = null;
   let open = null;   // { n, ...geometry }: the artist whose songs are flown out, and where they go (placeFlyout)
+  let picked = null; // the selected link; one thing is selected at a time, an artist (open) or a link
+  let card = null;   // world position of the selected thing's card (top left), fixed when it's selected
   let marker = null; // first play of the hovered song tile, marked on the time axis
   const DUR = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220;
 
@@ -236,17 +237,9 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     if (y + th > box.height) y -= th + 28;
     tipEl.style.transform = `translate(${Math.max(4, x)}px,${Math.max(4, y)}px)`;
   };
-  let tipTimer, tipEdge = null; // the link whose tooltip is showing, see edgeHover
-  const hideTip = () => { clearTimeout(tipTimer); tipEdge = null; tipEl.hidden = true; };
-  // hover intent, as for the stacks (style.css): a link's tooltip waits HOVER_IN before showing and HOVER_OUT
-  // before hiding, so sweeping the pointer across the graph doesn't flash one for every link it crosses
-  let lastEv;
-  const edgeHover = {
-    enter(ev, e) { lastEv = ev; clearTimeout(tipTimer); tipTimer = setTimeout(() => { tipEdge = e; showTip(lastEv, edgeTip(e)); }, STYLE.HOVER_IN); },
-    move(ev, e) { lastEv = ev; if (tipEdge === e) showTip(ev, edgeTip(e)); },
-    leave() { clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, STYLE.HOVER_OUT); },
-  };
-  // the open artist's details: a card on the side of the artist away from its songs (placed in redraw)
+  const hideTip = () => { tipEl.hidden = true; };
+  // the selected artist's or link's details: a card that's part of the graph, so it pans and zooms with it and
+  // is left behind when you pan away (placed in redraw from its world position)
   const panel = tipEl.parentNode.appendChild(Object.assign(document.createElement('div'), { id: 'details', className: 'pop', hidden: true }));
 
   const tierName = t => t[0].toUpperCase() + t.slice(1);
@@ -278,12 +271,12 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     const shown = edges.filter(e => e.weight >= threshold);
     redundant = hideRedundant ? redundantLinks(shown) : new Set();
     const vis = drawn = shown.filter(e => !redundant.has(e)).sort((a, b) => a.weight - b.weight);
+    if (picked && !vis.includes(picked)) { picked = null; showCard(null); } // went under the threshold or became redundant
     edgeSel = gEdges.selectAll('g.edge').data(vis, e => e.source + '\u0000' + e.target)
       .join(enter => {
         const g = enter.append('g').attr('class', 'edge');
         g.append('path').attr('class', 'line');
-        g.append('path').attr('class', 'hit')
-          .on('mouseenter', edgeHover.enter).on('mousemove', edgeHover.move).on('mouseleave', edgeHover.leave);
+        g.append('path').attr('class', 'hit').on('click', (ev, e) => selectLink(e, d3.pointer(ev, gWorld.node())));
         return g;
       });
     edgeSel.selectAll('path').attr('d', e => e.d);
@@ -294,14 +287,16 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     styleEdges();
     return vis.length;
   }
-  // opening an artist (click) picks out its links and mutes the rest; hover only lifts and fans the stack, so
-  // the click is what reveals the path
+  // selecting (click) picks out what's selected and mutes the rest: an open artist keeps its links and the artists
+  // they reach, a selected link keeps its two artists. Hover only shows what can be clicked (the stack lifts and
+  // fans, a link brightens), so the click is what reveals anything
   const focusId = () => open?.n.id;
+  const litEdge = e => (picked ? e === picked : e.source === focusId() || e.target === focusId());
   const styleEdges = () => {
-    const focus = focusId(), touches = e => e.source === focus || e.target === focus;
-    edgeSel.classed('muted', e => !!focus && !touches(e));
+    const any = !!(open || picked);
+    edgeSel.classed('muted', e => any && !litEdge(e)).classed('picked', e => e === picked);
     edgeSel.attr('opacity', e =>
-      !focus ? Math.max(STYLE.MIN_OPACITY, f(e.weight)) : touches(e) ? 1 : 0.04);
+      !any ? Math.max(STYLE.MIN_OPACITY, f(e.weight)) : litEdge(e) ? 1 : 0.04);
   };
 
   // --- nodes: a stack of song cards (the way-in song's album cover on top), initials underneath
@@ -436,7 +431,8 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     return n => hideUnlinked && !linked.has(n.id);
   };
   function styleNodes() {
-    const focus = focusId(), near = focus ? neighbours(focus) : null, hidden = isHidden();
+    const focus = focusId(), hidden = isHidden();
+    const near = picked ? new Set([picked.source, picked.target]) : focus ? neighbours(focus) : null;
     if (open && hidden(open.n)) toggleFlyout(null); // its last link just went under the threshold
     nodeSel.classed('muted', n => !!near && !near.has(n.id)).classed('expanded', n => n === open?.n)
       .classed('hidden', hidden);
@@ -447,10 +443,11 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   // cards past the screen edge are there to pan to. The artist, its links and the artists they reach
   // stay as they are; the rest is muted (and ignores the pointer, so a click on it lands on the
   // background). Click outside, click the artist again or press Esc to close.
-  const onKey = ev => { if (ev.key === 'Escape' && open) toggleFlyout(null); };
+  const closeAll = () => (open ? toggleFlyout(null) : picked && selectLink(null));
+  const onKey = ev => { if (ev.key === 'Escape') closeAll(); };
   window.addEventListener('keydown', onKey);
   // d3.zoom swallows the click that ends a pan, so this only sees real clicks
-  svg.on('click', ev => { if (open && !ev.target.closest('.node,.tile,.more')) toggleFlyout(null); });
+  svg.on('click', ev => { if (!ev.target.closest('.node,.tile,.more,.edge')) closeAll(); });
 
   // up or down, whichever side of the screen has more room; card i's position relative to the artist
   function placeFlyout(n) {
@@ -458,14 +455,42 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     return { n, at: i => [0, dy * (i + 1) * STYLE.SONG_STEP] };
   }
 
+  // the card: content in, then its world position, nudged once so it opens fully on screen; after that it stays
+  // with the graph. place(w, h) gives its top left in world units (the card is scaled by the zoom, so its CSS
+  // pixels are world units)
+  function showCard(html, place, sideways = false) { // sideways: nudge only left or right (an artist's card keeps its side)
+    panel.hidden = !html; panel.classList.remove('shown'); card = null;
+    if (!html) return;
+    panel.innerHTML = html;
+    const w = panel.offsetWidth, h = panel.offsetHeight, k = transform.k, W = svgEl.clientWidth, H = svgEl.clientHeight - 40;
+    const [x, y] = place(w, h), sx = transform.applyX(x), sy = transform.applyY(y);
+    card = [transform.invertX(Math.max(8, Math.min(W - w * k - 8, sx))), sideways ? y : transform.invertY(Math.max(8, Math.min(H - h * k - 8, sy)))];
+    requestAnimationFrame(() => panel.classList.add('shown'));
+  }
   function toggleFlyout(n) {
     open = n && n !== open?.n ? placeFlyout(n) : null;
-    marker = null; hideTip();
+    picked = null; marker = null; hideTip();
     if (open) nodeSel.filter(x => x === open.n).classed('flown', true); // its back cards are now the flying ones
-    svg.classed('flyout-open', !!open);
-    panel.hidden = !open; panel.classList.remove('shown');
-    if (open) { panel.innerHTML = details(open.n); requestAnimationFrame(() => panel.classList.add('shown')); }
+    svg.classed('focused', !!open);
+    // on the other side of the artist from its songs, centred on it: above the stack, or below the name
+    showCard(open && details(open.n), (w, h) => {
+      const n = open.n, gap = 16, down = open.at(0)[1] > 0;
+      return [n.x - w / 2, down ? n.y - R - peek(n) - gap - h : n.y + R + 34 + gap];
+    }, true);
     drawFlyout(); styleEdges(); styleNodes(); redraw();
+  }
+  // selecting a link: it and its two artists stay lit, its card opens beside where it was clicked (above or to
+  // the left of it near the screen's edges). Clicking it again, the background or Esc closes it
+  function selectLink(e, at) {
+    if (open) toggleFlyout(null);
+    picked = e && e !== picked ? e : null;
+    svg.classed('focused', !!picked);
+    showCard(picked && edgeTip(picked), (w, h) => {
+      const gap = 14 / transform.k, W = svgEl.clientWidth, H = svgEl.clientHeight - 40;
+      const right = transform.applyX(at[0]) + 14 + w * transform.k < W, below = transform.applyY(at[1]) + 14 + h * transform.k < H;
+      return [right ? at[0] + gap : at[0] - gap - w, below ? at[1] + gap : at[1] - gap - h];
+    });
+    styleEdges(); styleNodes(); redraw();
   }
 
   const songTip = (n, t) => `<b>${esc(t.s.name)}</b>
@@ -571,12 +596,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
       gMarker.append('line').attr('x1', x).attr('x2', x).attr('y1', 0).attr('y2', H - 32);
       gMarker.append('text').attr('x', x).attr('y', H - 40).text(fmtDate(new Date(marker)));
     }
-    if (open) { // on the other side of the artist from its songs, centred on it; part of the graph, so it zooms too
-      const n = open.n, k = transform.k, gap = 16, down = open.at(0)[1] > 0, h = panel.offsetHeight;
-      const y = down ? n.y - R - peek(n) - gap - h : n.y + R + 34 + gap; // above the stack, or below the name
-      const w = panel.offsetWidth * k, x = Math.max(8, Math.min(W - w - 8, transform.applyX(n.x) - w / 2)); // never off the side
-      panel.style.transform = `translate(${x}px,${transform.applyY(y)}px) scale(${k})`;
-    }
+    if (card) panel.style.transform = `translate(${transform.applyX(card[0])}px,${transform.applyY(card[1])}px) scale(${transform.k})`;
     const vx = transform.rescaleX(layout.x);
     gAxis.attr('transform', `translate(0,${H - 32})`)
       // ticks spread over the stretch of time on screen, not the whole timeline (else a phone gets one tick in view)

@@ -55,7 +55,7 @@ recency    = e^(−daysSinceLastAPlayBeforeB / 180)
 weight     = similarity^0.7 × √groundwork × √recency
 ```
 
-The similar-artist score is ListenBrainz's session-based score, scaled so each artist's most similar artist = 1. The higher of the two directions is used. Links only point forward in time, so the graph is acyclic by construction. All the terms for a link show when you hover over it.
+The similar-artist score is ListenBrainz's session-based score, scaled so each artist's most similar artist = 1. The higher of the two directions is used. Links only point forward in time, so the graph is acyclic by construction. All the terms for a link show when you click it.
 
 ### Display rules
 
@@ -66,9 +66,10 @@ The similar-artist score is ListenBrainz's session-based score, scaled so each a
 - **Links:** one neutral grey, routed at right angles with rounded corners, with a small dot where they leave the earlier artist and a plain arrowhead where they enter the later one, so a link that starts at an artist reads apart from one passing behind it. Thickness and opacity are set from the absolute weight on a gentle curve (`w^0.6`), with an opacity floor of 0.15 and a minimum width of 0.8 px.
 - **Genre lanes:** one per top genre, ordered top to bottom by when you first heard that genre. Smaller genres share "other", and artists with no tags go in "untagged" at the bottom.
 - **Layout:** only high-confidence links (≥ 0.35, top 3 incoming per artist, same lane) act as springs. Cross-genre links are drawn but don't pull artists out of their lanes.
-- **Hover an artist:** its stack lifts and fans out.
+- **Hover an artist:** its stack lifts and fans out. **Hover a link:** it brightens. Hover only shows what can be clicked.
+- **Click a link:** it and its two artists stay lit, everything else dims, and a card beside it shows how confident the link is and why. One thing is open at a time: clicking one of its artists opens that artist instead.
 - **On a phone:** controls are under **Options**; tap an artist to open it, pinch to zoom.
-- **Click an artist:** its links go to full opacity, everything else dims, its details appear in a card on the other side of it from its songs, and the cards behind it fly out of the stack, in a straight column up or down (whichever side has more room), in the order you first heard them: up to 5, or 4 plus "+N more". The view doesn't move; pan to see cards past the edge. The artist and its links stay as they are; everything else dims, as on hover. The artist card itself is the song you found them through; hover a song to see its real date on the time axis. Click outside, click the artist again or press Esc to close.
+- **Click an artist:** its links go to full opacity, everything else dims, its details appear in a card on the other side of it from its songs, and the cards behind it fly out of the stack, in a straight column up or down (whichever side has more room), in the order you first heard them: up to 5, or 4 plus "+N more". The view doesn't move; pan to see cards past the edge. The details card belongs to the graph: it pans and zooms with it and stays with the artist when you pan away. The artist and its links stay as they are; everything else dims, as on hover. The artist card itself is the song you found them through; hover a song to see its real date on the time axis. Click outside, click the artist again or press Esc to close.
 
 ## Not done yet
 

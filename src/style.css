@@ -43,7 +43,9 @@ main{position:relative;overflow:hidden}
 .axis text{fill:var(--muted);font:700 12px "DM Sans",sans-serif}.axis path,.axis line{stroke:var(--line)}
 .edge{transition:opacity .15s}
 .edge .line{pointer-events:none}
-.edge .hit{stroke:transparent;stroke-width:10px;cursor:help}
+.edge .hit{stroke:transparent;stroke-width:10px;cursor:pointer}
+.edge .line{transition:stroke .12s}
+.edge:hover .line,.edge.picked .line{stroke:var(--ink)} /* hover says "clickable"; the selected link stays bright */
 @media (pointer:coarse){.edge .hit{stroke-width:24px}} /* a finger needs a wider target than a cursor */
 .node{cursor:pointer;transition:opacity .15s}
 .node .hit{fill:transparent}
@@ -66,7 +68,6 @@ main{position:relative;overflow:hidden}
 .far .glint,.far .shine,.far .sheen,.far .pane,.far .groove,.far .groove-lip,.far .crest-echo,.far .gem,.far .cast,.far .bevel{display:none}
 /* hover intent: the fan waits 30 ms before starting (sweeping across the graph doesn't ripple every stack) and
    50 ms before folding back (skimming the edge doesn't flicker); a transition uses the delay of the state it goes to */
-/* link tooltips use the same delays (STYLE.HOVER_IN, HOVER_OUT in render.js) */
 .node .back,.node .stack,.node .shadow{transition-delay:50ms}
 .node:not(.calm):hover .back,.node:not(.calm):hover .stack,.node:not(.calm):hover .shadow{transition-delay:30ms}
 .node.expanded .ring{stroke:var(--ink);stroke-width:3px}
@@ -95,12 +96,12 @@ main{position:relative;overflow:hidden}
 .tile .title{fill:var(--ink);font-size:16px;font-weight:700;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:5px}
 .tile .date{fill:var(--muted);font-size:13px;font-weight:500;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 /* while an artist is open, muted things ignore the pointer, so clicking them closes it */
-.flyout-open .muted{pointer-events:none}
+.focused .muted{pointer-events:none}
 /* the copy of the open artist's top card and name, drawn over its songs */
 .node.copy{pointer-events:none}
 .node.copy .top{filter:drop-shadow(0 16px 20px rgba(0,0,0,.65))}
 .node.copy .ring{stroke:var(--ink);stroke-width:3px}
-.flyout-open .lane-labels{opacity:.15}
+.focused .lane-labels{opacity:.15}
 .more{cursor:help}
 .more path{fill:none;stroke:#ffffff40;stroke-width:1.5px;stroke-dasharray:6 5}
 .more text{fill:var(--muted);font-size:13px;font-weight:700;text-anchor:middle}
