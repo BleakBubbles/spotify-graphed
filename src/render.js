@@ -5,7 +5,7 @@
 
 import * as d3 from 'd3';
 import { LAYOUT } from './layout.js';
-import { redundantLinks } from './graph.js';
+import { redundantLinks, PARAMS } from './graph.js';
 
 export const STYLE = {
   CURVE: 0.6,          // gentle curve on weight -> opacity/width
@@ -238,16 +238,30 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   const panel = tipEl.parentNode.appendChild(Object.assign(document.createElement('div'), { id: 'details', className: 'pop', hidden: true }));
 
   const tierName = t => t[0].toUpperCase() + t.slice(1);
-  // with frames on, the tier is a badge in the frame's metal beside the name; with them off, a plain row
-  const title = n => `<b>${esc(n.name)}${n.rarity && showFrames ? ` <span class="badge" ${STYLE.FRAMES[n.rarity] ? `style="background:${STYLE.FRAMES[n.rarity].metal[1]};color:${STYLE.FRAMES[n.rarity].metal[2]}"` : ''}>${tierName(n.rarity)}</span>` : ''}</b>`;
+  const badge = (t, tag = 'span') => `<${tag} class="badge" data-rarity="${t}"${tag === 'button' ? ` aria-label="${tierName(t)}: what rarities mean"` : ''} ${STYLE.FRAMES[t] ? `style="background:${STYLE.FRAMES[t].metal[1]};color:${STYLE.FRAMES[t].metal[2]}"` : ''}>${tierName(t)}</${tag}>`;
+  // with frames on, the tier is a badge in the frame's metal beside the name; with them off, a plain row.
+  // Either opens the rarity key (in the details card; the hover tooltip can't be clicked)
+  const title = (n, tag) => `<b>${esc(n.name)}${n.rarity && showFrames ? ` ${badge(n.rarity, tag)}` : ''}</b>`;
+  // the rarity key: every tier and its ListenBrainz listener range, the given artist's tier marked
+  const key = document.body.appendChild(Object.assign(document.createElement('dialog'), { id: 'rarity-key' }));
+  key.addEventListener('click', ev => { if (ev.target === key || ev.target.closest('.close')) key.close(); }); // the backdrop or ×
+  const openKey = tier => {
+    const fmt = x => x.toLocaleString('en'), tiers = [...PARAMS.RARITY, ['common', Infinity]];
+    key.innerHTML = `<button class="close" aria-label="Close">×</button><h2>Rarity</h2>
+      <p>How many people listen to an artist on ListenBrainz. The bands are fixed, so a tier means the same for everyone.</p>
+      <table>${tiers.map(([t, max], i) => `<tr${t === tier ? ' class="this"' : ''}><td>${badge(t)}</td><td>${
+        i === 0 ? `fewer than ${fmt(max)}` : max === Infinity ? `${fmt(tiers[i - 1][1])} or more` : `${fmt(tiers[i - 1][1])} – ${fmt(max - 1)}`} listeners</td></tr>`).join('')}</table>`;
+    key.showModal();
+  };
+  panel.addEventListener('click', ev => { const b = ev.target.closest('[data-rarity]'); if (b) openKey(b.dataset.rarity); });
   const alsoBuiltOn = n => [...redundant].filter(e => e.target === n.id).sort((a, b) => b.weight - a.weight).map(e => e.s.name);
-  const details = n => `${title(n)}
+  const details = n => `${title(n, 'button')}
     <div class="row"><span>First listen</span><span>${fmtDate(new Date(n.first))}</span></div>
     <div class="row"><span>First song</span><span>${esc(n.firstTrack)}${wayInAlbum(n) ? ` <small>(${esc(wayInAlbum(n).name)})</small>` : ''}</span></div>
     <div class="row"><span>Your plays</span><span>${n.plays.toLocaleString()}</span></div>
     <div class="row"><span>ListenBrainz listeners</span><span>${n.listeners ? n.listeners.toLocaleString() : '—'}</span></div>
     ${alsoBuiltOn(n).length ? `<div class="row"><span>Also built on</span><span>${alsoBuiltOn(n).map(esc).join(', ')} <small>(through the links shown)</small></span></div>` : ''}
-    ${n.rarity && !showFrames ? `<div class="row"><span>Rarity</span><span>${tierName(n.rarity)}</span></div>` : ''}
+    ${n.rarity && !showFrames ? `<div class="row"><span>Rarity</span><span><button class="link" data-rarity="${n.rarity}">${tierName(n.rarity)}</button></span></div>` : ''}
     <div class="tags">${n.tags.slice(0, 5).map(t => `<i>${esc(t)}</i>`).join('')}</div>
     ${credit(n) ? `<div class="hint">${credit(n)}</div>` : ''}`;
 
@@ -436,7 +450,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   // stay as they are; the rest is muted (and ignores the pointer, so a click on it lands on the
   // background). Click outside, click the artist again or press Esc to close.
   const closeAll = () => (open ? toggleFlyout(null) : picked && selectLink(null));
-  const onKey = ev => { if (ev.key === 'Escape') closeAll(); };
+  const onKey = ev => { if (ev.key === 'Escape' && !key.open) closeAll(); }; // Esc in the rarity key closes only the key
   window.addEventListener('keydown', onKey);
   // d3.zoom swallows the click that ends a pan, so this only sees real clicks
   svg.on('click', ev => { if (!ev.target.closest('.node,.tile,.more,.edge')) closeAll(); });
@@ -645,6 +659,6 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     svg: svgEl,
     deselect: () => closeAll(),
     edgeCount: count,
-    destroy() { ro.disconnect(); window.removeEventListener('keydown', onKey); panel.remove(); },
+    destroy() { ro.disconnect(); window.removeEventListener('keydown', onKey); panel.remove(); key.remove(); },
   };
 }

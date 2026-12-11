@@ -26,10 +26,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .tip-off::after{display:none!important} /* a click hides the tooltip until the pointer comes back */
 #chrome{position:absolute;inset:0;pointer-events:none;z-index:3}
 #chrome :is(button,label,input,#opts,.brand){pointer-events:auto}
-.brand{position:absolute;top:14px;left:14px;display:flex;align-items:center;gap:10px;background:#121212ee;border-radius:500px;padding:5px 5px 5px 16px;box-shadow:0 8px 24px #000a;max-width:calc(100% - 90px)}
+.topleft{position:absolute;top:14px;left:14px;display:flex;gap:8px;max-width:calc(100% - 90px)}
+.brand{display:flex;align-items:center;gap:10px;height:40px;min-width:0;background:#121212ee;border-radius:500px;padding:0 18px 0 14px;box-shadow:0 8px 24px #000a}
+#new-graph{flex:none;box-shadow:0 8px 24px #000a}
+.brand>.ic{width:26px;height:26px} /* the logo */
 .brand b{white-space:nowrap}
 #source{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.brand .ib{width:34px;height:34px;background:#2a2a2a}
 /* the options card: link confidence, then what to show; folds into its button, which stays in the corner */
 #opts{position:absolute;top:14px;right:14px;width:280px;background:#181818f2;border-radius:12px;padding:12px 14px 14px;box-shadow:0 8px 24px #000a;display:grid;gap:10px}
 #opts.folded{display:none}
@@ -41,7 +43,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #opts-btn::after{bottom:auto;top:50%;left:auto;right:calc(100% + 10px);transform:translateY(-50%)}
 #opts-btn[aria-expanded=true]{background:transparent} /* part of the open card */
 #opts-btn[aria-expanded=false]{box-shadow:0 8px 24px #000a}
-#opts [data-tip]::after{bottom:auto;top:calc(100% + 8px)}
+:is(#opts,.topleft) [data-tip]::after{bottom:auto;top:calc(100% + 8px)} /* at the top of the screen: below */
 .conf{display:flex;align-items:center;gap:8px;padding-top:4px;color:var(--muted)}
 .conf .ic{width:22px;height:22px}
 /* Spotify's volume slider: white fill on dark grey, no handle or value at rest; on hover a green fill, a small handle and the value above it.
@@ -84,7 +86,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #toast-slot #status:empty{display:none}
 @keyframes toast{0%{opacity:0}6%,80%{opacity:1}100%{opacity:0;visibility:hidden}}
 @media (max-width:640px){
-  #source{display:none} /* the brand and its button are enough on a phone */
+  #source{display:none} /* the brand and the button beside it are enough on a phone */
   #opts{top:66px;left:14px;width:auto} /* under the brand; its button stays in the corner above */
   .ohead:first-child{padding-right:0}
   #toast-slot #status{max-width:80%}
@@ -156,6 +158,8 @@ main{position:relative;overflow:hidden}
 .node.copy .top{filter:drop-shadow(0 16px 20px rgba(0,0,0,.65))}
 .node.copy .ring{stroke:var(--ink);stroke-width:3px}
 .focused .lane-labels{opacity:.15}
+.lane-labels text{transition:fill .4s}
+svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current step's genres */
 .more{cursor:help}
 .more path{fill:none;stroke:#ffffff40;stroke-width:1.5px;stroke-dasharray:6 5}
 .more text{fill:var(--muted);font-size:13px;font-weight:700;text-anchor:middle}
@@ -164,6 +168,24 @@ main{position:relative;overflow:hidden}
 .pop{position:absolute;left:0;top:0;max-width:340px;background:var(--card);border-radius:12px;padding:12px 14px;font-size:12.5px;pointer-events:none;box-shadow:0 16px 32px #000c;z-index:2}
 .pop b{display:block;font-size:16px;font-weight:900;letter-spacing:-.02em;margin-bottom:6px}
 .pop .badge{display:inline-block;vertical-align:3px;margin-left:6px;padding:1px 8px;border-radius:500px;font-size:11px;font-weight:800;letter-spacing:.02em;background:#333;color:var(--muted)} /* common: no frame, plain grey */
+#details :is(button.badge,button.link){pointer-events:auto;cursor:pointer;font:inherit;min-height:0;border:0} /* opens the rarity key */
+#details button.badge{font-size:11px;font-weight:800;padding:1px 8px}
+#details button.badge:hover{transform:scale(1.08)}
+#details button.link{background:none;padding:0;color:inherit;text-decoration:underline dotted;text-underline-offset:3px}
+#details button.link:hover{transform:none;color:var(--ink)}
+#rarity-key{max-width:min(360px,calc(100vw - 32px));background:var(--panel);color:var(--ink);border:1px solid #ffffff1a;border-radius:16px;padding:20px 22px;box-shadow:0 24px 60px #000c}
+#rarity-key::backdrop{background:#0009}
+#rarity-key h2{margin:0 0 6px;font-size:20px;font-weight:900;letter-spacing:-.02em}
+#rarity-key p{margin:0 0 14px;color:var(--muted);font-size:13px;line-height:1.45}
+#rarity-key table{border-collapse:collapse;width:100%;font-size:13.5px}
+#rarity-key td{padding:6px 8px}
+#rarity-key td:last-child{text-align:right;font-variant-numeric:tabular-nums;color:#ddd}
+#rarity-key tr.this td{background:#ffffff14}
+#rarity-key tr.this td:first-child{border-radius:8px 0 0 8px}
+#rarity-key tr.this td:last-child{border-radius:0 8px 8px 0;color:var(--ink);font-weight:700}
+#rarity-key .badge{display:inline-block;padding:2px 9px;border-radius:500px;font-size:11px;font-weight:800;background:#333;color:var(--muted)}
+#rarity-key .close{position:absolute;top:10px;right:10px;width:32px;height:32px;min-height:0;padding:0;border:0;font-size:22px;line-height:1;color:var(--muted)}
+#rarity-key .close:hover{color:var(--ink)}
 .pop .row{display:flex;justify-content:space-between;gap:16px;padding:2px 0}
 .pop .row span:first-child{color:var(--muted)}
 .pop .row span:last-child{text-align:right}

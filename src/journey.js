@@ -101,7 +101,7 @@ function stage(svg) {
     line.after(pulse);
     const t = g.__data__.target; if (!into.has(t)) into.set(t, []); into.get(t).push(g);
   });
-  const CLASSES = ['seen', 'now', 'flash', 'on', 'hot', 'drawn', 'done', 'revealed', 'reveal', 'src'];
+  const CLASSES = ['seen', 'now', 'flash', 'on', 'hot', 'drawn', 'done', 'revealed', 'reveal', 'src', 'lane-on'];
   return {
     node, into, frames,
     set(id, st, instant) { // instant: no animation (seeking)
@@ -118,6 +118,8 @@ function stage(svg) {
       }
     },
     // where the current step's links start: lit at full strength while the step lasts (null: none)
+    // the genre lanes of the step's artists: their labels brighten (null: none)
+    lanes(names) { svg.querySelectorAll('.lane-labels text').forEach(t => t.classList.toggle('lane-on', !!names?.has(t.__data__))); },
     sources(ids) { node.forEach((g, id) => g.classList.toggle('src', !!ids?.has(id))); },
     // the rarity frame: hidden until its artist is reached; CSS animates the reveal by tier
     reveal(id, on, animate) {
@@ -185,7 +187,7 @@ export function openJourney(graph, threshold, view) {
   };
   // the ending: zoom out to the whole lit map, with the summary beside it
   const finale = async my => {
-    setAll(steps.length); S.sources(null); cap.hidden = true; pins.innerHTML = '';
+    setAll(steps.length); S.sources(null); S.lanes(null); cap.hidden = true; pins.innerHTML = '';
     time.textContent = fmtRange([J.steps[0], J.steps.at(-1)]);
     await view.fitAnimated(2200);
     if (my !== token) return;
@@ -198,7 +200,7 @@ export function openJourney(graph, threshold, view) {
     if (k >= steps.length) { i = steps.length; return finale(my); }
     i = Math.max(0, k);
     const st = steps[i];
-    setAll(i); S.sources(null); // everything before this step lit, everything from it on dark
+    setAll(i); S.sources(null); S.lanes(new Set(st.map(s => s.n.lane))); // everything before this step lit, everything from it on dark
     pins.innerHTML = '';
     root.querySelector('.jpos').textContent = `${i + 1} / ${steps.length}`;
     // the time and the transitions show at once and stay; the caption is laid out first so the camera knows how
