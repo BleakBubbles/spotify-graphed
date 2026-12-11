@@ -11,7 +11,7 @@ const $ = id => document.getElementById(id);
 const els = {
   files: $('files'), drop: $('drop'), fileNote: $('file-note'), topN: $('top-n'),
   build: $('build'), demo: $('demo'), status: $('status'), slider: $('threshold'), tval: $('threshold-val'),
-  ecount: $('edge-count'), hideUnlinked: $('hide-unlinked'), showFrames: $('show-frames'), svg: $('graph'), tip: $('tip'), empty: $('empty'), fit: $('fit'), home: $('home'),
+  ecount: $('edge-count'), hideUnlinked: $('hide-unlinked'), hideRedundant: $('hide-redundant'), showFrames: $('show-frames'), svg: $('graph'), tip: $('tip'), empty: $('empty'), fit: $('fit'), home: $('home'),
 };
 
 let records = [];
@@ -51,12 +51,14 @@ function show(artists, enrich, label, note = '') {
   view?.destroy();
   els.empty.hidden = true;
   view = renderGraph(els.svg, els.tip, graph, layout);
-  const c = view.setThreshold(+els.slider.value);
-  els.ecount.textContent = `${c} of ${graph.edges.length} links`;
+  const count = c => { els.ecount.textContent = `${c} of ${graph.edges.length} links`; };
+  view.setHideRedundant(els.hideRedundant.checked);
+  count(view.setThreshold(+els.slider.value));
   els.slider.oninput = () => {
     els.tval.textContent = (+els.slider.value).toFixed(2);
-    els.ecount.textContent = `${view.setThreshold(+els.slider.value)} of ${graph.edges.length} links`;
+    count(view.setThreshold(+els.slider.value));
   };
+  els.hideRedundant.onchange = () => count(view.setHideRedundant(els.hideRedundant.checked));
   view.setHideUnlinked(els.hideUnlinked.checked);
   els.hideUnlinked.onchange = () => view.setHideUnlinked(els.hideUnlinked.checked);
   view.setShowFrames(els.showFrames.checked);

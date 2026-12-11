@@ -93,3 +93,20 @@ export function buildGraph(artists, enrich, P = PARAMS) {
 
   return { nodes, edges, lanes };
 }
+
+// Transitive reduction by confidence: a link A→C is redundant when another path from A to C, made of links at
+// least as confident as A→C, is drawn anyway, since it already shows A as groundwork for C. Weakest first, so
+// every redundant link stays explained by links that remain. Pass only the links on screen.
+export function redundantLinks(edges) {
+  const out = new Map(), gone = new Set();
+  for (const e of edges) { if (!out.has(e.source)) out.set(e.source, []); out.get(e.source).push(e); }
+  for (const e of [...edges].sort((a, b) => a.weight - b.weight)) {
+    const seen = new Set([e.source]), todo = [e.source];
+    search: while (todo.length) for (const x of out.get(todo.pop()) ?? []) {
+      if (x === e || gone.has(x) || x.weight < e.weight || seen.has(x.target)) continue;
+      if (x.target === e.target) { gone.add(e); break search; }
+      seen.add(x.target); todo.push(x.target);
+    }
+  }
+  return gone;
+}

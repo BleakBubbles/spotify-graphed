@@ -5,6 +5,7 @@
 
 import * as d3 from 'd3';
 import { LAYOUT } from './layout.js';
+import { redundantLinks } from './graph.js';
 
 export const STYLE = {
   CURVE: 0.6,          // gentle curve on weight -> opacity/width
@@ -251,11 +252,13 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   const tierName = t => t[0].toUpperCase() + t.slice(1);
   // with frames on, the tier is a badge in the frame's metal beside the name; with them off, a plain row
   const title = n => `<b>${esc(n.name)}${n.rarity && showFrames ? ` <span class="badge" ${STYLE.FRAMES[n.rarity] ? `style="background:${STYLE.FRAMES[n.rarity].metal[1]};color:${STYLE.FRAMES[n.rarity].metal[2]}"` : ''}>${tierName(n.rarity)}</span>` : ''}</b>`;
+  const alsoBuiltOn = n => [...redundant].filter(e => e.target === n.id).sort((a, b) => b.weight - a.weight).map(e => e.s.name);
   const details = n => `${title(n)}
     <div class="row"><span>First listen</span><span>${fmtDate(new Date(n.first))}</span></div>
     <div class="row"><span>First song</span><span>${esc(n.firstTrack)}${wayInAlbum(n) ? ` <small>(${esc(wayInAlbum(n).name)})</small>` : ''}</span></div>
     <div class="row"><span>Your plays</span><span>${n.plays.toLocaleString()}</span></div>
     <div class="row"><span>ListenBrainz listeners</span><span>${n.listeners ? n.listeners.toLocaleString() : '—'}</span></div>
+    ${alsoBuiltOn(n).length ? `<div class="row"><span>Also built on</span><span>${alsoBuiltOn(n).map(esc).join(', ')} <small>(through the links shown)</small></span></div>` : ''}
     ${n.rarity && !showFrames ? `<div class="row"><span>Rarity</span><span>${tierName(n.rarity)}</span></div>` : ''}
     <div class="tags">${n.tags.slice(0, 5).map(t => `<i>${esc(t)}</i>`).join('')}</div>
     ${credit(n) ? `<div class="hint">${credit(n)}</div>` : ''}`;
@@ -270,8 +273,11 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
 
   // --- edges (positions never change, so paths are computed once above)
   let edgeSel = gEdges.selectAll('g');
+  let hideRedundant = true, redundant = new Set(), drawn = []; // links already shown through a path of links at least as confident
   function drawEdges() {
-    const vis = edges.filter(e => e.weight >= threshold).sort((a, b) => a.weight - b.weight);
+    const shown = edges.filter(e => e.weight >= threshold);
+    redundant = hideRedundant ? redundantLinks(shown) : new Set();
+    const vis = drawn = shown.filter(e => !redundant.has(e)).sort((a, b) => a.weight - b.weight);
     edgeSel = gEdges.selectAll('g.edge').data(vis, e => e.source + '\u0000' + e.target)
       .join(enter => {
         const g = enter.append('g').attr('class', 'edge');
@@ -422,7 +428,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   topSel.append('path').attr('class', 'ring').attr('d', shape);
   nodeSel.append('text').attr('class', 'name').attr('y', R + 24).text(n => n.name);
 
-  const neighbours = id => new Set([id, ...edges.filter(e => e.weight >= threshold && (e.source === id || e.target === id))
+  const neighbours = id => new Set([id, ...drawn.filter(e => e.source === id || e.target === id)
     .flatMap(e => [e.source, e.target])]);
   let hideUnlinked = false; // hide artists with no link at the current threshold (they never move; others don't either)
   const isHidden = () => {
@@ -605,6 +611,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   return {
     setThreshold(t) { threshold = t; const c = drawEdges(); styleNodes(); return c; },
     setHideUnlinked(on) { hideUnlinked = on; styleNodes(); },
+    setHideRedundant(on) { hideRedundant = on; const c = drawEdges(); styleNodes(); return c; },
     setShowFrames(on) {
       showFrames = on; svg.classed('no-frames', !on);
       reroute(); gEdges.selectAll('.edge path').attr('d', e => e.d);

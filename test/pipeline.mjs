@@ -107,3 +107,20 @@ import { flyoutSongs, stackAlbums, STYLE } from '../src/render.js';
   await assert.rejects(unzip(new ArrayBuffer(40)), /not a zip/);
   console.log('unzip ok');
 }
+
+// redundant links: dropped only when a path of links at least as confident connects the same pair
+import { redundantLinks } from '../src/graph.js';
+{
+  const L = (source, target, weight) => ({ source, target, weight });
+  const ab = L('A', 'B', 0.6), bc = L('B', 'C', 0.5), ac = L('A', 'C', 0.4), cd = L('C', 'D', 0.3), ad = L('A', 'D', 0.9);
+  const r = redundantLinks([ab, bc, ac, cd, ad]);
+  assert.ok(r.has(ac));             // A→B→C, every link stronger
+  assert.ok(!r.has(ad));            // the only other path runs through a weaker link (C→D)
+  assert.equal(r.size, 1);
+  const x = L('X', 'Y', 0.5), y = L('Y', 'Z', 0.5), z = L('X', 'Z', 0.5); // ties count as explained
+  assert.deepEqual([...redundantLinks([x, y, z])], [z]);
+  // every dropped link is still explained by the links that remain
+  const vis = g.edges.filter(e => e.weight >= 0.25), gone = redundantLinks(vis), kept = vis.filter(e => !gone.has(e));
+  for (const e of gone) assert.ok(redundantLinks([...kept, e]).has(e));
+  console.log(`redundant links ok: ${gone.size} of ${vis.length} visible links at 0.25 are redundant`);
+}
