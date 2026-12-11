@@ -201,8 +201,7 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 /* ---- the landing ---- */
 #empty{position:absolute;inset:0;overflow:auto;background:var(--bg);z-index:5}
 #empty[hidden]{display:none}
-.has-graph #empty{background:#121212f5}
-#close-landing{position:absolute;top:18px;right:18px;display:none}
+#close-landing{position:absolute;top:10px;right:10px;display:none}
 #close-landing::after{bottom:auto;top:50%;left:auto;right:calc(100% + 10px);transform:translateY(-50%)}
 .has-graph #close-landing{display:grid}
 #empty{display:flex;flex-direction:column;padding:clamp(24px,5vw,64px);scrollbar-gutter:stable} /* a scrollbar appearing when the help opens mustn't shift the page sideways */
@@ -254,6 +253,18 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 .ldropicon .ic{width:40px;height:40px;stroke-width:2.4}
 #empty.dragging .ldropicon{animation:lbob 1.2s ease-in-out infinite}
 @keyframes lbob{50%{transform:translateY(-8px)}}
+/* over a graph the landing is a small "New map" dialog: the pitch goes, the map stays visible behind */
+.ltitle{display:none;margin:0;font-size:24px;font-weight:900;letter-spacing:-.02em}
+.has-graph #empty{background:#000b}
+.has-graph #empty::before,.has-graph #empty::after,.has-graph :is(.labove,.landing h1){display:none}
+.has-graph .landing{flex:none;margin:max(48px,calc(50vh - 170px)) auto 48px;position:relative;display:flex;flex-direction:column;align-items:center;gap:18px;width:min(440px,100%);
+  background:var(--panel);border-radius:12px;padding:28px 24px 22px;box-shadow:0 16px 48px #000}
+.has-graph .ltitle{display:block}
+.has-graph .lctas{flex-direction:column;align-items:stretch;gap:12px} /* stacked, both as wide as the wider one */
+.has-graph :is(#drop,#demo){justify-content:center}
+.has-graph #drop{padding:14px 22px;white-space:nowrap}
+.has-graph .lbelow{padding:0;gap:16px;align-self:stretch} /* full width, so the help opens without moving its question */
+.has-graph .lhow{margin-top:0}
 #empty #status{position:absolute;left:0;right:0;bottom:72px;margin:0;text-align:center;font-size:14px;color:var(--muted)} /* build progress mustn't shift the centred content */
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 

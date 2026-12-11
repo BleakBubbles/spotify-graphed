@@ -60,6 +60,10 @@ let dragDepth = 0;
 const hasFiles = e => e.dataTransfer?.types.includes('Files');
 els.empty.addEventListener('dragenter', e => { if (hasFiles(e)) { dragDepth++; els.empty.classList.add('dragging'); } });
 els.empty.addEventListener('dragleave', e => { if (hasFiles(e) && --dragDepth <= 0) { dragDepth = 0; els.empty.classList.remove('dragging'); } });
+// a file dragged onto the map opens the New map dialog, ready to drop
+addEventListener('dragenter', e => {
+  if (hasFiles(e) && els.empty.hidden && view && !document.getElementById('journey')) { setLanding(true); els.empty.classList.add('dragging'); }
+});
 els.empty.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
 els.empty.addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; els.empty.classList.remove('dragging'); if (hasFiles(e)) readFiles(e.dataTransfer.files); });
 
@@ -105,6 +109,7 @@ addEventListener('click', ev => {
 });
 els.newGraph.addEventListener('click', () => setLanding(true));
 els.closeLanding.addEventListener('click', () => setLanding(false));
+els.empty.addEventListener('click', ev => { if (ev.target === els.empty && view) setLanding(false); }); // the dialog's backdrop
 addEventListener('keydown', ev => { if (ev.key === 'Escape' && !els.empty.hidden && view && !document.getElementById('journey')) setLanding(false); });
 
 els.build.addEventListener('click', async () => {
