@@ -232,7 +232,7 @@ export function openJourney(graph, threshold, view) {
     if (act) { ev.preventDefault(); ev.stopImmediatePropagation(); act(); }
   };
   window.addEventListener('keydown', onKey, true);
-  sleep(400).then(() => token === 0 && go(0)); // let the header go and fullscreen settle before framing
+  sleep(400).then(() => token === 0 && go(0)); // let the controls go and fullscreen settle before framing
   current = () => {
     clearTimeout(timer); token++; S.stop(); root.remove();
     window.removeEventListener('keydown', onKey, true);

@@ -12,30 +12,42 @@ const $ = id => document.getElementById(id);
 const els = {
   files: $('files'), drop: $('drop'), fileNote: $('file-note'), topN: $('top-n'),
   build: $('build'), demo: $('demo'), status: $('status'), slider: $('threshold'), tval: $('threshold-val'),
-  ecount: $('edge-count'), hideUnlinked: $('hide-unlinked'), hideRedundant: $('hide-redundant'), showFrames: $('show-frames'), svg: $('graph'), tip: $('tip'), empty: $('empty'), fit: $('fit'), home: $('home'), playJourney: $('play-journey'),
+  ecount: $('edge-count'), showUnlinked: $('show-unlinked'), showRedundant: $('show-redundant'), showFrames: $('show-frames'), svg: $('graph'), tip: $('tip'), empty: $('empty'), fit: $('fit'), home: $('home'), playJourney: $('play-journey'),
+  zoomIn: $('zoom-in'), zoomOut: $('zoom-out'), source: $('source'), newGraph: $('new-graph'), closeLanding: $('close-landing'), opts: $('opts'), optsBtn: $('opts-btn'), toast: $('toast-slot'),
 };
 
 let records = [];
 let view = null;
 
 
-const status = (msg, kind = '') => { els.status.textContent = msg; els.status.dataset.kind = kind; };
+const status = (msg, kind = '') => {
+  els.status.textContent = msg; els.status.dataset.kind = kind;
+  els.status.style.animation = 'none'; void els.status.offsetWidth; els.status.style.animation = ''; // replay the toast's fade
+};
+// the landing: open first, and again from "New graph"; the status line goes with it (build progress), else it's a toast
+function setLanding(open) {
+  els.empty.hidden = !open;
+  $('chrome').inert = open; // the map's controls sit behind the landing: keep keyboard and screen readers out
+  (open ? els.empty : els.toast).append(els.status);
+}
 
 async function readFiles(fileList) {
   records = [];
-  let n = 0;
   for (const f of fileList) {
     try {
       const texts = f.name.endsWith('.zip') ? (await unzip(await f.arrayBuffer(), name => HISTORY.test(name))).map(x => x.text)
         : f.name.endsWith('.json') ? [await f.text()] : [];
       for (const text of texts) {
         const data = JSON.parse(text);
-        if (Array.isArray(data)) { records.push(...data); n++; }
+        if (Array.isArray(data)) records.push(...data);
       }
     } catch (err) { status(`Couldn't read ${f.name}: ${err.message}`, 'error'); }
   }
-  els.fileNote.textContent = n
-    ? `${n} history file${n > 1 ? 's' : ''}, ${records.length.toLocaleString()} rows`
+  // which of the two exports this is: the extended one has a `ts` on every play
+  const kind = records.some(r => r.ts) ? 'Extended streaming history' : 'Account data (past year)';
+  const years = [...new Set(records.map(r => (r.ts ?? r.endTime ?? '').slice(0, 4)))].filter(Boolean).sort();
+  els.fileNote.textContent = records.length
+    ? `${kind}: ${records.length.toLocaleString()} plays${years.length ? `, ${years[0]}${years.length > 1 ? `–${years.at(-1)}` : ''}` : ''}`
     : 'No listening history found in that';
   updateBuildState();
 }
@@ -50,30 +62,42 @@ function show(artists, enrich, label, note = '') {
   const graph = buildGraph(artists, enrich);
   const layout = layoutGraph(graph);
   view?.destroy();
-  els.empty.hidden = true;
+  setLanding(false);
+  document.body.classList.add('has-graph');
+  els.source.textContent = label;
   view = renderGraph(els.svg, els.tip, graph, layout);
   els.playJourney.hidden = false;
   els.playJourney.onclick = () => openJourney(graph, +els.slider.value, view);
-  const count = c => { els.ecount.textContent = `${c} of ${graph.edges.length} links`; };
-  view.setHideRedundant(els.hideRedundant.checked);
+  const count = c => { els.ecount.textContent = `Showing ${c} of ${graph.edges.length}`; }; // "links" is in the heading
+  view.setHideRedundant(!els.showRedundant.checked);
   count(view.setThreshold(+els.slider.value));
-  els.slider.oninput = () => {
-    els.tval.textContent = (+els.slider.value).toFixed(2);
-    count(view.setThreshold(+els.slider.value));
-  };
-  els.hideRedundant.onchange = () => count(view.setHideRedundant(els.hideRedundant.checked));
-  view.setHideUnlinked(els.hideUnlinked.checked);
-  els.hideUnlinked.onchange = () => view.setHideUnlinked(els.hideUnlinked.checked);
+  els.slider.oninput = () => { slid(); count(view.setThreshold(+els.slider.value)); };
+  els.showRedundant.onchange = () => count(view.setHideRedundant(!els.showRedundant.checked));
+  view.setHideUnlinked(!els.showUnlinked.checked);
+  els.showUnlinked.onchange = () => view.setHideUnlinked(!els.showUnlinked.checked);
   view.setShowFrames(els.showFrames.checked);
   els.showFrames.onchange = () => view.setShowFrames(els.showFrames.checked);
   status(`${label}: ${graph.nodes.length} artists, ${graph.edges.length} candidate links${note}`, 'ok');
 }
 
-// phones: Options opens the header's controls as a sheet; building or loading the demo closes it
-const header = document.querySelector('header'), optionsBtn = $('options');
-const setOptions = open => { header.classList.toggle('open', open); optionsBtn.setAttribute('aria-expanded', open); };
-optionsBtn.addEventListener('click', () => setOptions(!header.classList.contains('open')));
-for (const b of [els.build, els.demo]) b.addEventListener('click', () => setOptions(false));
+// the slider's value and its fill (--p, for the CSS)
+const slid = () => {
+  els.tval.textContent = (+els.slider.value).toFixed(2);
+  els.slider.parentElement.style.setProperty('--p', (els.slider.value - els.slider.min) / (els.slider.max - els.slider.min));
+};
+// the options card folds into its button, which stays in the corner; open at first
+els.optsBtn.addEventListener('click', () => {
+  const open = els.opts.classList.toggle('folded') === false, label = open ? 'Hide options' : 'Show options';
+  els.optsBtn.setAttribute('aria-expanded', open); els.optsBtn.setAttribute('aria-label', label); els.optsBtn.dataset.tip = label;
+});
+// a click hides that control's tooltip until the pointer comes back
+addEventListener('click', ev => {
+  const t = ev.target.closest?.('[data-tip]'); if (!t) return;
+  t.classList.add('tip-off'); t.addEventListener('pointerleave', () => t.classList.remove('tip-off'), { once: true });
+});
+els.newGraph.addEventListener('click', () => setLanding(true));
+els.closeLanding.addEventListener('click', () => setLanding(false));
+addEventListener('keydown', ev => { if (ev.key === 'Escape' && !els.empty.hidden && view && !document.getElementById('journey')) setLanding(false); });
 
 els.build.addEventListener('click', async () => {
   els.build.disabled = true;
@@ -104,5 +128,8 @@ els.demo.addEventListener('click', () => {
 });
 els.fit.addEventListener('click', () => view?.fit());
 els.home.addEventListener('click', () => view?.home());
-els.tval.textContent = (+els.slider.value).toFixed(2);
+els.zoomIn.addEventListener('click', () => view?.zoomBy(1.5));
+els.zoomOut.addEventListener('click', () => view?.zoomBy(1 / 1.5));
+slid();
+setLanding(true);
 updateBuildState();

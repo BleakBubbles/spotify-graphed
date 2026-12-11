@@ -1,9 +1,7 @@
 :root{--bg:#121212;--panel:#181818;--card:#282828;--line:#2a2a2a;--ink:#fff;--muted:#a7a7a7;--accent:#1ed760;--err:#ff6437}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "DM Sans",system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr}
-header{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:end;padding:16px 22px;background:var(--panel);border-bottom:1px solid var(--line)}
-h1{font-size:28px;margin:0 10px 0 0;font-weight:900;letter-spacing:-.04em;line-height:1}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "DM Sans",system-ui,sans-serif;display:grid;grid-template-rows:1fr}
 label{display:grid;gap:4px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 input[type=text],select{background:var(--card);color:var(--ink);border:1px solid transparent;border-radius:500px;padding:8px 14px;font:inherit;font-size:14px;text-transform:none;letter-spacing:0;width:220px}
 select{width:auto}
@@ -12,29 +10,85 @@ button:hover:not(:disabled){transform:scale(1.04);border-color:var(--ink)}
 button.primary{background:var(--accent);color:#000;border-color:var(--accent)}
 button:disabled{opacity:.4;cursor:not-allowed}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-#drop{background:var(--card);border:1px dashed #555;border-radius:500px;padding:8px 16px;display:flex;gap:10px;align-items:center;font-size:13px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted);cursor:pointer}
-#drop.over{border-color:var(--accent);color:var(--ink)}
-#drop input{display:none}
-.slider{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);margin-left:auto}
-.slider input{width:170px;accent-color:var(--accent)}
-.slider .check{display:flex;align-items:center;gap:6px;cursor:pointer}
-.slider .check input{width:auto;margin:0;flex:none}
-/* phones: the header is one slim bar; its controls open as a sheet under it (Options). Placeholder UI: the
-   header hasn't been through design yet */
-#options{display:none}
-@media (max-width:640px){
-  header{padding:10px 14px;gap:12px 16px;align-items:center}
-  h1{font-size:22px;margin-right:auto}
-  #options{display:block;min-height:34px;padding:4px 16px}
-  header:not(.open)>:not(h1,#options,#status){display:none}
-  #status:empty{display:none}
-  .slider{flex-wrap:wrap;margin-left:0}
-  .slider input[type=range]{flex:1}
-}
 .no-frames .frame,.no-frames .frame-under{display:none}
-#threshold-val{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums;width:2.6em}
-#status{flex-basis:100%;font-size:13px;color:var(--muted);margin-top:-4px;min-height:1.5em}
 #status[data-kind=error]{color:var(--err)}
+
+/* ---- controls around the graph: icons first (each says its name as a tooltip), Spotify's look ---- */
+.ic{width:20px;height:20px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ib{position:relative;display:grid;place-items:center;width:40px;height:40px;min-height:0;padding:0;border:0;border-radius:50%;background:#1f1f1f;color:var(--ink)}
+.ib:hover:not(:disabled){background:#2a2a2a;transform:scale(1.06)}
+.ib[hidden]{display:none}
+[data-tip]{position:relative}
+[data-tip]:is(:hover,:focus-visible)::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);
+  white-space:nowrap;background:var(--card);color:var(--ink);font:600 13px/1.2 "DM Sans",sans-serif;letter-spacing:0;text-transform:none;
+  padding:6px 9px;border-radius:4px;box-shadow:0 8px 24px #000a;pointer-events:none;z-index:9;animation:tipin .12s .35s both}
+@keyframes tipin{from{opacity:0}}
+.tip-off::after{display:none!important} /* a click hides the tooltip until the pointer comes back */
+#chrome{position:absolute;inset:0;pointer-events:none;z-index:3}
+#chrome :is(button,label,input,#opts,.brand){pointer-events:auto}
+.brand{position:absolute;top:14px;left:14px;display:flex;align-items:center;gap:10px;background:#121212ee;border-radius:500px;padding:5px 5px 5px 16px;box-shadow:0 8px 24px #000a;max-width:calc(100% - 90px)}
+.brand b{white-space:nowrap}
+#source{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand .ib{width:34px;height:34px;background:#2a2a2a}
+/* the options card: link confidence, then what to show; folds into its button, which stays in the corner */
+#opts{position:absolute;top:14px;right:14px;width:280px;background:#181818f2;border-radius:12px;padding:12px 14px 14px;box-shadow:0 8px 24px #000a;display:grid;gap:10px}
+#opts.folded{display:none}
+.ohead{display:flex;align-items:center;font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+.ohead:first-child{padding-right:34px} /* room for the button */
+#edge-count{font-weight:500;margin-left:auto}
+#show-label{margin-bottom:-4px}
+#opts-btn{position:absolute;top:14px;right:14px}
+#opts-btn::after{bottom:auto;top:50%;left:auto;right:calc(100% + 10px);transform:translateY(-50%)}
+#opts-btn[aria-expanded=true]{background:transparent} /* part of the open card */
+#opts-btn[aria-expanded=false]{box-shadow:0 8px 24px #000a}
+#opts [data-tip]::after{bottom:auto;top:calc(100% + 8px)}
+.conf{display:flex;align-items:center;gap:8px;padding-top:4px;color:var(--muted)}
+.conf .ic{width:22px;height:22px}
+/* Spotify's volume slider: white fill on dark grey, no handle or value at rest; on hover a green fill, a small handle and the value above it.
+   --p (0..1) is set from main.js */
+.sl{position:relative;flex:1;display:flex;align-items:center;--fill:var(--ink)}
+.sl:is(:hover,:has(input:active),:has(input:focus-visible)){--fill:var(--accent)}
+.sl input{-webkit-appearance:none;appearance:none;width:100%;height:12px;margin:0;background:transparent;cursor:pointer}
+.sl input:focus-visible{outline:none}
+.sl input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--fill) calc(var(--p)*100%),#4d4d4d 0)}
+.sl input::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--fill) calc(var(--p)*100%),#4d4d4d 0)}
+.sl input::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4px;border-radius:50%;background:#fff;box-shadow:0 2px 4px #0008;opacity:0}
+.sl input::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 4px #0008;opacity:0}
+.sl:is(:hover,:has(input:active),:has(input:focus-visible)) input::-webkit-slider-thumb{opacity:1}
+.sl:is(:hover,:has(input:active),:has(input:focus-visible)) input::-moz-range-thumb{opacity:1}
+#threshold-val{position:absolute;bottom:calc(100% + 6px);left:calc(6px + var(--p)*(100% - 12px));transform:translateX(-50%);
+  background:var(--card);color:var(--ink);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;padding:3px 7px;border-radius:4px;box-shadow:0 4px 12px #000a;opacity:0;pointer-events:none}
+.sl:is(:hover,:has(input:active),:has(input:focus-visible)) #threshold-val{opacity:1}
+/* Show: tiles that go green with a dot when on; in each icon the dashed part is what's left out while off */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tile{display:grid;justify-items:center;gap:4px;padding:10px 4px 8px;border-radius:8px;background:#242424;color:var(--muted);cursor:pointer;font-size:12px;font-weight:600;text-transform:none;letter-spacing:0;position:relative}
+.tile:hover{background:#2a2a2a;color:var(--ink)}
+.tile input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.tile .opt{stroke-dasharray:2 2.2}
+.tile:has(input:checked){color:var(--accent)}
+.tile:has(input:checked) .opt{stroke-dasharray:none}
+.tile:has(input:checked)::before{content:"";position:absolute;top:6px;right:6px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.tile:has(input:focus-visible){outline:2px solid var(--ink)}
+/* the map stack, bottom right */
+.stack{position:absolute;right:14px;bottom:48px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.stack [data-tip]::after{bottom:auto;top:50%;left:auto;right:calc(100% + 10px);transform:translateY(-50%)}
+#play-journey{width:56px;height:56px;background:var(--accent);color:#000;box-shadow:0 8px 24px #000a}
+#play-journey:hover:not(:disabled){background:var(--accent)}
+#play-journey .ic{width:26px;height:26px}
+.grp{display:flex;flex-direction:column;background:#1f1f1f;border-radius:500px;box-shadow:0 8px 24px #000a}
+.grp .ib{background:transparent}
+.grp .ib:hover:not(:disabled){background:#2a2a2a;transform:none}
+/* the status line: on the landing while it's open, else a toast above the time axis that fades (errors stay) */
+#toast-slot #status{position:absolute;bottom:60px;left:50%;transform:translateX(-50%);font-size:13px;max-width:60%;text-align:center;background:var(--card);border-radius:500px;padding:6px 14px;box-shadow:0 8px 24px #000a}
+#toast-slot #status:not([data-kind=error]){animation:toast 5s both}
+#toast-slot #status:empty{display:none}
+@keyframes toast{0%{opacity:0}6%,80%{opacity:1}100%{opacity:0;visibility:hidden}}
+@media (max-width:640px){
+  #source{display:none} /* the brand and its button are enough on a phone */
+  #opts{top:66px;left:14px;width:auto} /* under the brand; its button stays in the corner above */
+  .ohead:first-child{padding-right:0}
+  #toast-slot #status{max-width:80%}
+}
 main{position:relative;overflow:hidden}
 #graph{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
 #graph:active{cursor:grabbing}
@@ -121,17 +175,41 @@ main{position:relative;overflow:hidden}
 #details{width:260px;max-width:none;transform-origin:0 0;pointer-events:auto;opacity:0;transition:opacity .15s ease-out}
 #details.shown{opacity:1;transition-delay:.12s}
 #details[hidden]{display:none}
-#empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--muted);padding:24px;background:var(--bg)}
+/* ---- the landing ---- */
+#empty{position:absolute;inset:0;overflow:auto;padding:clamp(24px,6vw,72px);background:var(--bg);z-index:5}
 #empty[hidden]{display:none}
-#empty h2{color:var(--ink);font-size:clamp(40px,8vw,88px);font-weight:900;line-height:.95;margin:0 0 20px;letter-spacing:-.05em}
-#empty p{max-width:520px;margin:0 auto 8px;font-size:16px;color:#d0d0d0}
-#view-btns{position:absolute;right:16px;bottom:52px;z-index:1;display:flex;gap:8px}
-#view-btns button{background:var(--card);border-color:transparent}
+.has-graph #empty{background:#121212f5}
+#close-landing{position:absolute;top:18px;right:18px;display:none}
+#close-landing::after{bottom:auto;top:50%;left:auto;right:calc(100% + 10px);transform:translateY(-50%)}
+.has-graph #close-landing{display:grid}
+.lhero{max-width:760px;margin-bottom:36px}
+.lkick{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.lhero h2{font-size:clamp(44px,8vw,96px);line-height:.95;margin:0 0 18px;letter-spacing:-.04em;font-weight:900}
+.lhero p{font-size:18px;color:#b3b3b3;max-width:44ch;margin:0}
+.lcards{display:grid;grid-template-columns:minmax(240px,1fr) minmax(300px,2fr);gap:16px;max-width:1000px}
+@media (max-width:760px){.lcards{grid-template-columns:1fr}}
+.lcard{background:var(--panel);border-radius:8px;padding:22px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.lcard h3{margin:0;font-size:22px;letter-spacing:-.02em}
+.lcard p{margin:0;color:#b3b3b3}
+.lcard a{color:var(--ink)}
+#demo{display:flex;gap:10px;align-items:center;padding:12px 26px 12px 20px;font-size:16px;margin-top:auto}
+.kinds{list-style:none;margin:0;padding:0;display:grid;gap:10px;width:100%}
+.kinds li{background:#242424;border-radius:6px;padding:10px 14px;display:grid;gap:2px}
+.kinds b{font-size:15px}.kinds span{color:#b3b3b3;font-size:14px}
+.lhint{font-size:14px}
+#drop{width:100%;display:flex;flex-direction:column;align-items:center;gap:8px;padding:22px;border:2px dashed #3e3e3e;border-radius:8px;text-align:center;font-size:15px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--ink);cursor:pointer}
+#drop.over{border-color:var(--accent)}
+#drop:has(input:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
+#drop input{position:absolute;opacity:0;width:1px;height:1px}
+#drop .ic{width:28px;height:28px;color:var(--muted)}
+#file-note{color:var(--accent);font-weight:700}
+.lrow{display:flex;gap:12px;align-items:center;width:100%;justify-content:space-between;flex-wrap:wrap}
+.lsel{display:flex;align-items:center;gap:10px}
+#empty #status{margin-top:20px;font-size:14px;color:var(--muted);max-width:1000px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 /* ---- Journey (journey.js): a full-screen tour over the graph itself ---- */
-.cinema>header,.cinema #view-btns{display:none}
-body.cinema{grid-template-rows:1fr} /* the graph takes the first row once the header is gone */
+.cinema #chrome{display:none}
 #journey{position:fixed;inset:0;z-index:50;color:var(--ink);pointer-events:none}
 #journey :is(.jclose,.jctl,.jfin){pointer-events:auto}
 .jclose{position:absolute;top:14px;right:16px;width:40px;height:40px;min-height:0;padding:0;font-size:24px;line-height:1;background:#ffffff1a;border:0}

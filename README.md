@@ -12,13 +12,13 @@ npm run build        # production build in dist/
 
 It's vanilla JS ES modules bundled by Vite, with D3 from npm.
 
-Click **Try demo** for a made-up listener with made-up artists.
+Click **Try the demo** for a made-up listener with made-up artists.
 
 ### Your own data
 
 1. **Spotify export:** Spotify account → Privacy settings → request **Extended streaming history**. It can take a few weeks to arrive. Drop in the downloaded zip as it is (only the `Streaming_History…` files are read from it), or unzip it and select the `Streaming_History_Audio_*.json` files. The shorter "Account data" export (`StreamingHistory_music_*.json`) also works but only covers a year and has no album information, so artists show photos or initials instead of covers.
 2. Optional, for more artist portraits: get a free personal key at fanart.tv, copy `.env.example` to `.env.local` and set `VITE_FANART_KEY`. Without it, portraits come from Wikidata only.
-3. Click **Build graph**. No account is needed. MusicBrainz allows 1 request per second, so the first run takes about 1.4 s per artist (around 3.5 minutes for 150). Responses are cached in localStorage, so rebuilds are instant.
+3. Click **Build my graph**. No account is needed. MusicBrainz allows 1 request per second, so the first run takes about 1.4 s per artist (around 3.5 minutes for 150). Responses are cached in localStorage, so rebuilds are instant.
 
 ## Deploying (Cloudflare Pages)
 
@@ -60,17 +60,18 @@ The similar-artist score is ListenBrainz's session-based score, scaled so each a
 
 ### Display rules
 
-- **Slider:** hides links below the confidence threshold. It never moves artists. **Hide unlinked artists** also hides artists left with no link at that threshold.
-- **Hide redundant links** (on by default): a link A→C is hidden when another path from A to C, made of visible links at least as confident, is drawn anyway (a transitive reduction by confidence, `redundantLinks()` in `graph.js`). The artist's details list hidden ones as "Also built on".
+- **Controls:** floating over the graph like a map's. Top right, the options card (foldable): the **Link confidence** slider and the **Show** tiles below; bottom right, play your journey, zoom, back to start and show everything. Icons say their names on hover. **New graph** (top left) reopens the start page.
+- **Slider:** hides links below the confidence threshold. It never moves artists. Turning off **All artists** also hides artists left with no link at that threshold.
+- **Redundant links** are hidden unless **All links** is on: a link A→C is hidden when another path from A to C, made of visible links at least as confident, is drawn anyway (a transitive reduction by confidence, `redundantLinks()` in `graph.js`). The artist's details list hidden ones as "Also built on".
 - **Artists:** stacks of cover cards (from Spotify's embed service, no key). The top card is the album of the first song you heard by them; behind it sit their top songs, which fan up when you hover. Without covers, an artist photo (Wikidata, fanart.tv) or initials stand in. The view opens close up at your first artist; **Show everything** zooms out to the whole graph.
-- **Rarity:** a frame on the artist card shows how niche they are, from ListenBrainz listener counts: none (common), silver (uncommon, under 50k), blue with a bevel and an engraved groove (rare, under 10k), violet with a groove and an outward crest mid-edge (epic, under 2k), gold with two grooves, taller crests plus four corner crests, shine and glow (legendary, under 300). Links start and end at the crest tips. A "Rarity frames" checkbox turns frames off. Framed cards have a pane of glass over the art (faint on uncommon, clearer on rarer tiers) and the art sits recessed under the frame. Frames and panes catch a light hanging close over the centre of the screen, so their sheen sweeps across as you pan and zoom (stronger on rarer tiers), and epic and legendary frames glint at rest.
+- **Rarity:** a frame on the artist card shows how niche they are, from ListenBrainz listener counts: none (common), silver (uncommon, under 50k), blue with a bevel and an engraved groove (rare, under 10k), violet with a groove and an outward crest mid-edge (epic, under 2k), gold with two grooves, taller crests plus four corner crests, shine and glow (legendary, under 300). Links start and end at the crest tips. The **Frames** tile turns frames off. Framed cards have a pane of glass over the art (faint on uncommon, clearer on rarer tiers) and the art sits recessed under the frame. Frames and panes catch a light hanging close over the centre of the screen, so their sheen sweeps across as you pan and zoom (stronger on rarer tiers), and epic and legendary frames glint at rest.
 - **Links:** one neutral grey, routed at right angles with rounded corners, with a small dot where they leave the earlier artist and a plain arrowhead where they enter the later one, so a link that starts at an artist reads apart from one passing behind it. Thickness and opacity are set from the absolute weight on a gentle curve (`w^0.6`), with an opacity floor of 0.15 and a minimum width of 0.8 px.
 - **Genre lanes:** one per top genre, ordered top to bottom by when you first heard that genre. Smaller genres share "other", and artists with no tags go in "untagged" at the bottom.
 - **Layout:** only high-confidence links (≥ 0.35, top 3 incoming per artist, same lane) act as springs. Cross-genre links are drawn but don't pull artists out of their lanes.
 - **Hover an artist:** its stack lifts and fans out. **Hover a link:** it brightens. Hover only shows what can be clicked.
 - **Click a link:** it and its two artists stay lit, everything else dims, and a card beside it shows how confident the link is and why. One thing is open at a time: clicking one of its artists opens that artist instead.
 - **Play your journey:** a full-screen tour of the graph in steps. The graph goes dark; each step's new artists and where their links start are framed, links draw on, artists light up and their rarity frames are revealed (grander the rarer), and the lit trail builds up until it ends on the whole map with a summary.
-- **On a phone:** controls are under **Options**; tap an artist to open it, pinch to zoom.
+- **On a phone:** the options card sits under the name and folds away; tap an artist to open it, pinch to zoom.
 - **Click an artist:** its links go to full opacity, everything else dims, its details appear in a card on the other side of it from its songs, and the cards behind it fly out of the stack, in a straight column up or down (whichever side has more room), in the order you first heard them: up to 5, or 4 plus "+N more". The view doesn't move; pan to see cards past the edge. The details card belongs to the graph: it pans and zooms with it and stays with the artist when you pan away. The artist and its links stay as they are; everything else dims, as on hover. The artist card itself is the song you found them through; hover a song to see its real date on the time axis. Click outside, click the artist again or press Esc to close.
 
 ## Not done yet

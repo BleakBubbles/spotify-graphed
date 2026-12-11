@@ -9,36 +9,87 @@
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
-<header>
-  <h1>Spotify Graphed</h1>
-  <button id="options" aria-expanded="false">Options</button>
-  <label>Spotify export
-    <span id="drop"><input id="files" type="file" accept=".zip,.json" multiple><span>Choose or drop the export (.zip or .json)</span><span id="file-note"></span></span>
-  </label>
-  <label for="top-n">Artists
-    <select id="top-n"><option>75</option><option selected>150</option><option>250</option></select>
-  </label>
-  <button id="build" class="primary" disabled>Build graph</button>
-  <button id="demo">Try demo</button>
-  <div class="slider">
-    <label for="threshold" style="display:inline">Min confidence</label>
-    <input id="threshold" type="range" min="0" max="1" step="0.01" value="0.25">
-    <span id="threshold-val"></span><span id="edge-count"></span>
-    <label class="check"><input id="hide-unlinked" type="checkbox">Hide unlinked artists</label>
-    <label class="check" title="Hide a link when a path of links at least as confident already connects the same artists"><input id="hide-redundant" type="checkbox" checked>Hide redundant links</label>
-    <label class="check"><input id="show-frames" type="checkbox" checked>Rarity frames</label>
-  </div>
-  <div id="status" role="status"></div>
-</header>
+<!-- icons: 24 px, stroked in currentColor; used with <svg class="ic"><use href="#i-…"/></svg> -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="i-graph"><circle cx="5" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><circle cx="19" cy="8" r="2"/><path d="M6.5 7.5 11 16.3M13.3 16.5 18 9.8M7 6.3l10 1.4"/></g>
+    <g id="i-upload"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></g>
+    <g id="i-close"><path d="M18 6 6 18M6 6l12 12"/></g>
+    <g id="i-tune"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></g>
+    <g id="i-play"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke="none"/></g>
+    <g id="i-plus"><path d="M12 5v14M5 12h14"/></g>
+    <g id="i-minus"><path d="M5 12h14"/></g>
+    <g id="i-start"><path d="M19 20 9 12l10-8z" fill="currentColor"/><path d="M5 19V5"/></g>
+    <g id="i-fit"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></g>
+    <g id="i-weak"><circle cx="4" cy="12" r="2"/><circle cx="20" cy="12" r="2"/><path d="M7.5 12h9" stroke-width="1.2" stroke-dasharray="1.5 2"/></g>
+    <g id="i-strong"><circle cx="4" cy="12" r="2.6" fill="currentColor"/><circle cx="20" cy="12" r="2.6" fill="currentColor"/><path d="M7 12h10" stroke-width="4.5" stroke-linecap="butt"/></g>
+    <g id="i-frame"><path d="M3 3h18v18H3zM7.5 7.5h9v9h-9z"/></g>
+  </defs>
+</svg>
 <main>
   <svg id="graph"></svg>
   <div id="tip" class="pop" hidden></div>
-  <div id="empty">
-    <h2>How did you <br>get here?</h2>
-    <p>Load your Spotify extended streaming history to map how each artist built on the ones before. Genres and similarity come from MusicBrainz and ListenBrainz — no account or key needed.</p>
-    <p>Or hit <b>Try demo</b> for a made-up listener.</p>
+  <!-- the map's controls, floating over the graph -->
+  <div id="chrome">
+    <div class="brand">
+      <svg class="ic" viewBox="0 0 24 24"><use href="#i-graph"/></svg><b>Spotify Graphed</b><span id="source"></span>
+      <button id="new-graph" class="ib" aria-label="New graph" data-tip="New graph"><svg class="ic" viewBox="0 0 24 24"><use href="#i-upload"/></svg></button>
+    </div>
+    <div id="opts">
+      <div class="ohead"><span>Link confidence</span><span id="edge-count"></span></div>
+      <div class="conf">
+        <span data-tip="Weaker links too"><svg class="ic" viewBox="0 0 24 24"><use href="#i-weak"/></svg></span>
+        <div class="sl"><input id="threshold" type="range" min="0" max="1" step="0.01" value="0.25" aria-label="Minimum link confidence"><span id="threshold-val"></span></div>
+        <span data-tip="Only the strongest"><svg class="ic" viewBox="0 0 24 24"><use href="#i-strong"/></svg></span>
+      </div>
+      <div class="ohead" id="show-label">Show</div>
+      <div class="tiles" role="group" aria-labelledby="show-label">
+        <label class="tile" data-tip="Include redundant links"><input id="show-redundant" type="checkbox"
+          aria-label="Include redundant links: ones another path of links at least as confident already explains">
+          <svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="18" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="18" r="2"/><path d="M6 16.2 11 6.8M13 6.8l5 9.4"/><path class="opt" d="M7.5 18h9"/></svg><span>All links</span></label>
+        <label class="tile" data-tip="Include artists with no links"><input id="show-unlinked" type="checkbox" checked aria-label="Include artists with no links">
+          <svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="7" r="2.5"/><path d="M8.5 7h7"/><circle class="opt" cx="12" cy="18" r="2.5"/></svg><span>All artists</span></label>
+        <label class="tile" data-tip="Show rarity frames"><input id="show-frames" type="checkbox" checked aria-label="Show rarity frames">
+          <svg class="ic" viewBox="0 0 24 24"><use href="#i-frame"/></svg><span>Frames</span></label>
+      </div>
+    </div>
+    <button id="opts-btn" class="ib" aria-controls="opts" aria-expanded="true" aria-label="Hide options" data-tip="Hide options"><svg class="ic" viewBox="0 0 24 24"><use href="#i-tune"/></svg></button>
+    <div class="stack">
+      <button id="play-journey" class="ib" hidden aria-label="Play your journey" data-tip="Play your journey"><svg class="ic" viewBox="0 0 24 24"><use href="#i-play"/></svg></button>
+      <div class="grp">
+        <button id="zoom-in" class="ib" aria-label="Zoom in" data-tip="Zoom in"><svg class="ic" viewBox="0 0 24 24"><use href="#i-plus"/></svg></button>
+        <button id="zoom-out" class="ib" aria-label="Zoom out" data-tip="Zoom out"><svg class="ic" viewBox="0 0 24 24"><use href="#i-minus"/></svg></button>
+      </div>
+      <div class="grp">
+        <button id="home" class="ib" aria-label="Back to start" data-tip="Back to start"><svg class="ic" viewBox="0 0 24 24"><use href="#i-start"/></svg></button>
+        <button id="fit" class="ib" aria-label="Show everything" data-tip="Show everything"><svg class="ic" viewBox="0 0 24 24"><use href="#i-fit"/></svg></button>
+      </div>
+    </div>
+    <div id="toast-slot"></div>
   </div>
-  <div id="view-btns"><button id="play-journey" hidden>Play your journey</button><button id="home">Back to start</button><button id="fit">Show everything</button></div>
+  <!-- the landing: shown first, and again from "New graph" -->
+  <div id="empty">
+    <button id="close-landing" class="ib" aria-label="Back to your graph" data-tip="Back to your graph"><svg class="ic" viewBox="0 0 24 24"><use href="#i-close"/></svg></button>
+    <div class="lhero"><div class="lkick">Spotify Graphed</div><h2>How did you<br>get here?</h2>
+      <p>Map how every artist you love built on the ones you heard before, from your own Spotify history.</p></div>
+    <div class="lcards">
+      <section class="lcard"><h3>See an example</h3><p>A made-up listener, ready to explore.</p>
+        <button id="demo" class="primary"><svg class="ic" viewBox="0 0 24 24"><use href="#i-play"/></svg><span>Try the demo</span></button></section>
+      <section class="lcard"><h3>Map your own listening</h3>
+        <p>Ask Spotify for your data on its <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">privacy page</a>. Request both; either one works here:</p>
+        <ul class="kinds">
+          <li><b>Account data</b><span>Your past year. Spotify says it takes up to 5 days.</span></li>
+          <li><b>Extended streaming history</b><span>Everything since you joined, with album covers. Up to 30 days.</span></li>
+        </ul>
+        <p class="lhint">Start with the quick one, then build again when the full one arrives. Genres and similar artists come from MusicBrainz and ListenBrainz; no account or key needed.</p>
+        <label id="drop"><input id="files" type="file" accept=".zip,.json" multiple>
+          <svg class="ic" viewBox="0 0 24 24"><use href="#i-upload"/></svg><span>Drop the .zip from Spotify here, or choose it</span><span id="file-note"></span></label>
+        <div class="lrow"><label class="lsel" for="top-n">Artists <select id="top-n"><option>75</option><option selected>150</option><option>250</option></select></label>
+          <button id="build" class="primary" disabled>Build my graph</button></div>
+      </section>
+    </div>
+    <div id="status" role="status"></div>
+  </div>
 </main>
 <script type="module" src="/src/main.js"></script>
 </body>

@@ -67,9 +67,10 @@ async def main():
         print('calls (1st build):', dict(calls))
         print('portraits:', await pg.eval_on_selector_all('.node image', 'es=>es.map(e=>e.getAttribute("href"))'))
         hit = await pg.eval_on_selector_all('.edge .hit', 'es=>es.map(e=>{const l=e.getTotalLength();const p=e.getPointAtLength(l/2);const m=e.getScreenCTM();return [p.x*m.a+m.e,p.y*m.d+m.f]})')
-        await pg.mouse.move(*hit[-1]); await pg.wait_for_timeout(200)
-        print('edge tip:', (await pg.inner_text('#tip')).replace('\n',' | ')[:260])
+        await pg.mouse.click(*hit[-1]); await pg.wait_for_timeout(300)  # links open their card on click
+        print('edge card:', (await pg.inner_text('#details')).replace('\n',' | ')[:260])
         await pg.screenshot(path=str(ROOT / 'test' / 'e2e.png'))
+        await pg.keyboard.press('Escape'); await pg.click('#new-graph')  # the landing holds the build controls
         before=dict(calls); await pg.click('#build')
         await pg.wait_for_timeout(1500)
         print('extra calls on rebuild (cached):', {k:calls[k]-before[k] for k in calls})

@@ -640,6 +640,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     },
     fit,
     home,
+    zoomBy: f => svg.transition().duration(250).call(zoom.scaleBy, f), // the map's + and − buttons, about the screen centre
     // for the journey (journey.js): its own camera, the graph's elements, and closing what's selected
     fitAnimated: ms => glide(fitTransform(), ms),
     // put world point (cx, cy) at screen point (sx, sy) at scale k, over ms
