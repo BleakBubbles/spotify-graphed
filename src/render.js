@@ -491,6 +491,9 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
       return [right ? at[0] + gap : at[0] - gap - w, below ? at[1] + gap : at[1] - gap - h];
     });
     styleEdges(); styleNodes(); redraw();
+    // no animation: the dimming and the card change at once (.still drops transitions until they've applied)
+    for (const el of [svgEl, panel]) el.classList.add('still');
+    requestAnimationFrame(() => requestAnimationFrame(() => { svgEl.classList.remove('still'); panel.classList.remove('still'); }));
   }
 
   const songTip = (n, t) => `<b>${esc(t.s.name)}</b>

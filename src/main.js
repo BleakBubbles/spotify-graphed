@@ -85,11 +85,14 @@ const slid = () => {
   els.tval.textContent = (+els.slider.value).toFixed(2);
   els.slider.parentElement.style.setProperty('--p', (els.slider.value - els.slider.min) / (els.slider.max - els.slider.min));
 };
-// the options card folds into its button, which stays in the corner; open at first
-els.optsBtn.addEventListener('click', () => {
-  const open = els.opts.classList.toggle('folded') === false, label = open ? 'Hide options' : 'Show options';
+// the options card folds into its button, which stays in the corner; open at first, folded on phones (it'd cover the graph)
+const setOpts = open => {
+  const label = open ? 'Hide options' : 'Show options';
+  els.opts.classList.toggle('folded', !open);
   els.optsBtn.setAttribute('aria-expanded', open); els.optsBtn.setAttribute('aria-label', label); els.optsBtn.dataset.tip = label;
-});
+};
+els.optsBtn.addEventListener('click', () => setOpts(els.opts.classList.contains('folded')));
+setOpts(!matchMedia('(max-width:640px)').matches);
 // a click hides that control's tooltip until the pointer comes back
 addEventListener('click', ev => {
   const t = ev.target.closest?.('[data-tip]'); if (!t) return;

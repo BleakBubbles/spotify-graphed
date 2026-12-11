@@ -134,7 +134,7 @@ weight     = similarity^0.7 × √groundwork × √recency          (0..1)
     - **The status line** is a toast above the time axis that fades after 5 s (errors stay) once a graph is up, and sits on the landing while it's open (build progress).
     Tried and rejected: everything in a header (crowded, mostly words); the options as a thin bar of icons; the slider hidden in a popover. **The landing** explains both Spotify exports (Account data: past year, up to 5 days; Extended streaming history: everything, with covers, up to 30 days), says to request both and start with the quick one, and names which one a dropped file is (`#file-note`). The map controls are `inert` behind it.
 
-**Phones (Dec 2026):** under 640 px the options card sits under the brand pill, full width; link tap areas are wider on touch screens (`pointer:coarse`). Taps arrive as clicks and d3.zoom handles pinch, so no separate touch code. Tooltips don't show on touch.
+**Phones (Dec 2026):** under 640 px the options card sits under the brand pill, full width, and starts folded (open it covers about a sixth of the screen); link tap areas are wider on touch screens (`pointer:coarse`). Taps arrive as clicks and d3.zoom handles pinch, so no separate touch code. Tooltips don't show on touch.
 
 
 ## Known risks / unknowns
