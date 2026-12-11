@@ -10,7 +10,7 @@ import { openJourney } from './journey.js';
 
 const $ = id => document.getElementById(id);
 const els = {
-  files: $('files'), drop: $('drop'), fileNote: $('file-note'), topN: $('top-n'),
+  files: $('files'), fileNote: $('file-note'), topN: $('top-n'),
   build: $('build'), demo: $('demo'), status: $('status'), slider: $('threshold'), tval: $('threshold-val'),
   ecount: $('edge-count'), showUnlinked: $('show-unlinked'), showRedundant: $('show-redundant'), showFrames: $('show-frames'), svg: $('graph'), tip: $('tip'), empty: $('empty'), fit: $('fit'), home: $('home'), playJourney: $('play-journey'),
   zoomIn: $('zoom-in'), zoomOut: $('zoom-out'), source: $('source'), newGraph: $('new-graph'), closeLanding: $('close-landing'), opts: $('opts'), optsBtn: $('opts-btn'), toast: $('toast-slot'),
@@ -54,9 +54,14 @@ async function readFiles(fileList) {
 const updateBuildState = () => { els.build.disabled = !records.length; };
 
 els.files.addEventListener('change', () => readFiles(els.files.files));
-for (const ev of ['dragover', 'dragenter']) els.drop.addEventListener(ev, e => { e.preventDefault(); els.drop.classList.add('over'); });
-for (const ev of ['dragleave', 'drop']) els.drop.addEventListener(ev, () => els.drop.classList.remove('over'));
-els.drop.addEventListener('drop', e => { e.preventDefault(); readFiles(e.dataTransfer.files); });
+// a file dragged over the landing makes the whole page the drop target (.dragging shows .ldropzone).
+// dragenter/dragleave fire for every child crossed, so count them to know when the file has really left
+let dragDepth = 0;
+const hasFiles = e => e.dataTransfer?.types.includes('Files');
+els.empty.addEventListener('dragenter', e => { if (hasFiles(e)) { dragDepth++; els.empty.classList.add('dragging'); } });
+els.empty.addEventListener('dragleave', e => { if (hasFiles(e) && --dragDepth <= 0) { dragDepth = 0; els.empty.classList.remove('dragging'); } });
+els.empty.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+els.empty.addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; els.empty.classList.remove('dragging'); if (hasFiles(e)) readFiles(e.dataTransfer.files); });
 
 function show(artists, enrich, label, note = '') {
   const graph = buildGraph(artists, enrich);

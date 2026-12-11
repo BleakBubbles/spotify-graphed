@@ -199,36 +199,62 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 #graph.still *,#details.still{transition:none!important} /* selecting a link happens at once */
 #details[hidden]{display:none}
 /* ---- the landing ---- */
-#empty{position:absolute;inset:0;overflow:auto;padding:clamp(24px,6vw,72px);background:var(--bg);z-index:5}
+#empty{position:absolute;inset:0;overflow:auto;background:var(--bg);z-index:5}
 #empty[hidden]{display:none}
 .has-graph #empty{background:#121212f5}
 #close-landing{position:absolute;top:18px;right:18px;display:none}
 #close-landing::after{bottom:auto;top:50%;left:auto;right:calc(100% + 10px);transform:translateY(-50%)}
 .has-graph #close-landing{display:grid}
-.lhero{max-width:760px;margin-bottom:36px}
-.lkick{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
-.lhero h2{font-size:clamp(44px,8vw,96px);line-height:.95;margin:0 0 18px;letter-spacing:-.04em;font-weight:900}
-.lhero p{font-size:18px;color:#b3b3b3;max-width:44ch;margin:0}
-.lcards{display:grid;grid-template-columns:minmax(240px,1fr) minmax(300px,2fr);gap:16px;max-width:1000px}
-@media (max-width:760px){.lcards{grid-template-columns:1fr}}
-.lcard{background:var(--panel);border-radius:8px;padding:22px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
-.lcard h3{margin:0;font-size:22px;letter-spacing:-.02em}
-.lcard p{margin:0;color:#b3b3b3}
-.lcard a{color:var(--ink)}
-#demo{display:flex;gap:10px;align-items:center;padding:12px 26px 12px 20px;font-size:16px;margin-top:auto}
-.kinds{list-style:none;margin:0;padding:0;display:grid;gap:10px;width:100%}
-.kinds li{background:#242424;border-radius:6px;padding:10px 14px;display:grid;gap:2px}
-.kinds b{font-size:15px}.kinds span{color:#b3b3b3;font-size:14px}
-.lhint{font-size:14px}
-#drop{width:100%;display:flex;flex-direction:column;align-items:center;gap:8px;padding:22px;border:2px dashed #3e3e3e;border-radius:8px;text-align:center;font-size:15px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--ink);cursor:pointer}
-#drop.over{border-color:var(--accent)}
+#empty{display:flex;flex-direction:column;padding:clamp(24px,5vw,64px);scrollbar-gutter:stable} /* a scrollbar appearing when the help opens mustn't shift the page sideways */
+/* a faint grid like the map's, drifting one cell every 8 s (on the compositor); a vignette fades it towards the edges */
+#empty::before{content:'';position:fixed;inset:-64px;z-index:-1;pointer-events:none;animation:ldrift 8s linear infinite;
+  background:linear-gradient(#ffffff26 1px,transparent 1px) 0 0/64px 64px,linear-gradient(90deg,#ffffff26 1px,transparent 1px) 0 0/64px 64px}
+#empty::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 20%,var(--bg) 85%)}
+@keyframes ldrift{to{transform:translate(64px,64px)}}
+@media (prefers-reduced-motion:reduce){#empty::before{animation:none}}
+/* only the headline and buttons are centred; the rows above and below don't count, so the help opens without moving anything */
+.landing{flex:1;max-width:760px;width:100%;margin:0 auto;text-align:center;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr)}
+.labove{align-self:end;display:flex;justify-content:center;padding-bottom:22px}
+.llogo{width:64px;height:64px}
+.lcore,.lbelow{display:flex;flex-direction:column;align-items:center;gap:22px}
+.lbelow{align-self:start;padding:22px 0 48px}
+.landing h1{font-size:clamp(44px,6.5vw,84px);text-wrap:balance;font-weight:900;letter-spacing:-.045em;line-height:.92;margin:0}
+.nowrap{white-space:nowrap}
+/* the file picker is Spotify's green pill, the demo its outlined one */
+.lctas{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+#drop{display:flex;gap:10px;align-items:center;padding:14px 28px;border-radius:500px;background:var(--accent);color:#000;font-size:16px;font-weight:800;text-transform:none;letter-spacing:0;cursor:pointer;transition:transform .1s,background .1s}
+#drop:hover{transform:scale(1.04);background:#3be477}
 #drop:has(input:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
 #drop input{position:absolute;opacity:0;width:1px;height:1px}
-#drop .ic{width:28px;height:28px;color:var(--muted)}
-#file-note{color:var(--accent);font-weight:700}
-.lrow{display:flex;gap:12px;align-items:center;width:100%;justify-content:space-between;flex-wrap:wrap}
-.lsel{display:flex;align-items:center;gap:10px}
-#empty #status{margin-top:20px;font-size:14px;color:var(--muted);max-width:1000px}
+#drop .ic{width:20px;height:20px}
+#drop *{pointer-events:none} /* its children never steal drag events from the page */
+#demo{display:flex;gap:10px;align-items:center;padding:13px 26px 13px 20px;font-size:16px;border-color:#7c7c7c}
+#demo .ic{width:18px;height:18px}
+#file-note{margin:0;font-size:14px;color:var(--accent);font-weight:700}
+#empty:has(#file-note:empty) :is(#file-note,.lnext){display:none} /* Build appears once a file is in */
+.lnext{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center}
+.lsel{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
+/* how to get the data: folded, the same width open or closed so the question never moves */
+.lhow{color:#b3b3b3;font-size:14px;text-align:left;margin-top:10px;width:min(560px,100%)}
+.lhow summary{cursor:pointer;color:var(--ink);font-weight:700;list-style:none;display:flex;justify-content:center;gap:8px;align-items:center}
+.lhow summary::before{content:'+';display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#2a2a2a;font-size:14px}
+.lhow[open] summary::before{content:'\2212'}
+.lhow ol{margin:14px 0 0;padding:0;list-style:none;counter-reset:s;display:grid;gap:12px}
+.lhow li{counter-increment:s;display:grid;grid-template-columns:28px 1fr;column-gap:10px}
+.lhow li::before{content:counter(s);grid-row:span 2;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#2a2a2a;color:var(--ink);font-weight:800}
+.lhow b{color:var(--ink)}
+.lhow a{color:var(--ink)}
+/* ready to drop: the page dims, a green frame runs round it, and the drop target says so in the middle */
+.ldropzone{position:fixed;inset:12px;z-index:20;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  border:3px dashed var(--accent);border-radius:20px;background:#121212f7;opacity:0;transform:scale(1.02);transition:opacity .15s,transform .2s cubic-bezier(.2,.8,.2,1)}
+#empty.dragging .ldropzone{opacity:1;transform:none}
+.ldropzone b{font-size:clamp(28px,4vw,44px);font-weight:900;letter-spacing:-.03em}
+.ldropzone span{color:#b3b3b3}
+.ldropicon{display:grid;place-items:center;width:88px;height:88px;border-radius:50%;background:var(--accent);color:#000;margin-bottom:8px}
+.ldropicon .ic{width:40px;height:40px;stroke-width:2.4}
+#empty.dragging .ldropicon{animation:lbob 1.2s ease-in-out infinite}
+@keyframes lbob{50%{transform:translateY(-8px)}}
+#empty #status{position:absolute;left:0;right:0;bottom:72px;margin:0;text-align:center;font-size:14px;color:var(--muted)} /* build progress mustn't shift the centred content */
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 /* ---- Journey (journey.js): a full-screen tour over the graph itself ---- */

@@ -74,24 +74,26 @@
   <!-- the landing: shown first, and again from "New graph" -->
   <div id="empty">
     <button id="close-landing" class="ib" aria-label="Back to your graph" data-tip="Back to your graph"><svg class="ic" viewBox="0 0 24 24"><use href="#i-close"/></svg></button>
-    <div class="lhero"><div class="lkick">Spotify Graphed</div><h2>How did you<br>get here?</h2>
-      <p>Map how every artist you love built on the ones you heard before, from your own Spotify history.</p></div>
-    <div class="lcards">
-      <section class="lcard"><h3>See an example</h3><p>A made-up listener, ready to explore.</p>
-        <button id="demo" class="primary"><svg class="ic" viewBox="0 0 24 24"><use href="#i-play"/></svg><span>Try the demo</span></button></section>
-      <section class="lcard"><h3>Map your own listening</h3>
-        <p>Ask Spotify for your data on its <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">privacy page</a>. Request both; either one works here:</p>
-        <ul class="kinds">
-          <li><b>Account data</b><span>Your past year. Spotify says it takes up to 5 days.</span></li>
-          <li><b>Extended streaming history</b><span>Everything since you joined, with album covers. Up to 30 days.</span></li>
-        </ul>
-        <p class="lhint">Start with the quick one, then build again when the full one arrives. Genres and similar artists come from MusicBrainz and ListenBrainz; no account or key needed.</p>
-        <label id="drop"><input id="files" type="file" accept=".zip,.json" multiple>
-          <svg class="ic" viewBox="0 0 24 24"><use href="#i-upload"/></svg><span>Drop the .zip from Spotify here, or choose it</span><span id="file-note"></span></label>
-        <div class="lrow"><label class="lsel" for="top-n">Artists <select id="top-n"><option>75</option><option selected>150</option><option>250</option></select></label>
-          <button id="build" class="primary" disabled>Build my graph</button></div>
-      </section>
+    <!-- only the headline and buttons are centred: the logo sits above, the rest below, and neither moves them -->
+    <div class="landing">
+      <div class="labove"><svg class="ic llogo" viewBox="0 0 100 100"><use href="#i-logo"/></svg></div>
+      <div class="lcore"><h1>Visualize your <span class="nowrap">music-listening</span> journey.</h1>
+        <div class="lctas">
+          <label id="drop"><input id="files" type="file" accept=".zip,.json" multiple>
+            <svg class="ic" viewBox="0 0 24 24"><use href="#i-upload"/></svg><span>Choose your Spotify data</span></label>
+          <button id="demo"><svg class="ic" viewBox="0 0 24 24"><use href="#i-play"/></svg><span>Try the demo</span></button></div></div>
+      <div class="lbelow">
+        <p id="file-note"></p>
+        <div class="lnext"><label class="lsel" for="top-n">Artists <select id="top-n"><option>75</option><option selected>150</option><option>250</option></select></label>
+          <button id="build" class="primary" disabled>Build my map</button></div>
+        <details class="lhow"><summary>Haven't got your data yet?</summary>
+          <ol>
+            <li><b>Get your data from Spotify</b><span>On its <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">privacy page</a>, request both <i>Account data</i> (this year's data, takes 5 days to arrive) and <i>Extended streaming history</i> (all listening data, takes 30 days).</span></li>
+            <li><b>Drop the .zip file here when it arrives</b><span>Your data won't be stored anywhere except in your browser.</span></li></ol></details></div>
     </div>
+    <!-- ready to drop: shown while a file is dragged over the landing -->
+    <div class="ldropzone" aria-hidden="true"><div class="ldropicon"><svg class="ic" viewBox="0 0 24 24"><use href="#i-upload"/></svg></div>
+      <b>Drop your Spotify data</b><span>.zip or .json</span></div>
     <div id="status" role="status"></div>
   </div>
 </main>

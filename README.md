@@ -18,7 +18,7 @@ Click **Try the demo** for a made-up listener with made-up artists.
 
 1. **Spotify export:** Spotify account → Privacy settings → request **Extended streaming history**. It can take a few weeks to arrive. Drop in the downloaded zip as it is (only the `Streaming_History…` files are read from it), or unzip it and select the `Streaming_History_Audio_*.json` files. The shorter "Account data" export (`StreamingHistory_music_*.json`) also works but only covers a year and has no album information, so artists show photos or initials instead of covers.
 2. Optional, for more artist portraits: get a free personal key at fanart.tv, copy `.env.example` to `.env.local` and set `VITE_FANART_KEY`. Without it, portraits come from Wikidata only.
-3. Click **Build my graph**. No account is needed. MusicBrainz allows 1 request per second, so the first run takes about 1.4 s per artist (around 3.5 minutes for 150). Responses are cached in localStorage, so rebuilds are instant.
+3. Choose or drop the export on the landing page, then click **Build my map**. No account is needed. MusicBrainz allows 1 request per second, so the first run takes about 1.4 s per artist (around 3.5 minutes for 150). Responses are cached in localStorage, so rebuilds are instant.
 
 ## Deploying (Cloudflare Pages)
 
