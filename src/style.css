@@ -293,8 +293,12 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 .jnote{margin:0;justify-self:center;max-width:100%;font-size:14px;color:#b3b3b3;background:#121212e6;border-radius:500px;padding:6px 14px}
 .jnote:empty{display:none}
 .jnote.wait{visibility:hidden}
-.jlist{list-style:none;margin:0;padding:14px 20px;display:grid;gap:6px;background:#121212e6;border:1px solid #ffffff1a;border-radius:16px;box-shadow:0 12px 40px #000c}
-.jlist li{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;font-size:19px;line-height:1.3}
+/* capped at four and a half rows (two and a half on phones), the half row saying there's more: a busy step scrolls,
+   following its rows as they come in */
+.jlist{--rows:4.5;max-height:calc(var(--rows) * (1.3em + 6px) + 22px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff33 transparent;
+  position:relative;font-size:19px;list-style:none;margin:0;padding:14px 20px;display:grid;align-content:start;gap:6px;background:#121212e6;border:1px solid #ffffff1a;border-radius:16px;box-shadow:0 12px 40px #000c}
+.jlist li{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;line-height:1.3}
+@media (max-width:640px){.jlist{--rows:2.5}}
 .jfrom{color:#b3b3b3}
 .jlist li{transition:opacity .3s;opacity:.4} /* rows wait slightly faded, readable, and come in one by one as their links draw */
 .jlist li.on{opacity:1}

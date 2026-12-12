@@ -226,7 +226,8 @@ export function openJourney(graph, threshold, view) {
     // much screen is left above it. Commentary (the way in, the rarest find) is apart from the list
     time.textContent = fmtRange(st);
     const lead = [...st].sort((a, b) => (RANK[b.n.rarity] ?? -1) - (RANK[a.n.rarity] ?? -1))[0];
-    cap.querySelector('.jlist').innerHTML = st.map(s => transition(s, srcsOf(s))).join('');
+    const list = cap.querySelector('.jlist');
+    list.innerHTML = st.map(s => transition(s, srcsOf(s))).join(''); list.scrollTop = 0;
     const note = cap.querySelector('.jnote');
     note.classList.add('wait'); // takes its space now (the framing), shows once its artist's links have drawn in
     note.innerHTML = [st.length === 1 && lead.n.firstTrack && `${esc(lead.n.firstTrack)} was the way in.`,
@@ -251,6 +252,7 @@ export function openJourney(graph, threshold, view) {
     for (const [j, s] of st.entries()) { // links draw in from their lit starting points; the artist lights up, its frame revealed, as they arrive
       for (const src of srcsOf(s)) lit.add(src.id);
       S.sources(lit); S.set(s.n.id, 1); rows[j]?.classList.add('on'); // its row comes in as its links draw, and stays
+      if (rows[j]) { const r = rows[j], l = r.parentElement, below = r.offsetTop + r.offsetHeight + 14 - l.clientHeight; if (below > l.scrollTop) l.scrollTo({ top: below, behavior: 'smooth' }); } // the list is capped: follow the row in
       setTimeout(() => {
         if (my !== token) return;
         S.set(s.n.id, 2); S.reveal(s.n.id, true, true);
