@@ -95,14 +95,18 @@ const upper1 = s => s[0].toUpperCase() + s.slice(1);
 const round2 = n => { const p = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); return Math.round(n / p) * p; }; // two significant figures
 const times = r => `${r >= 10 ? Math.round(r) : r.toFixed(1).replace(/\.0$/, '')}×`;
 const icon = id => `<span class="jicon"><svg class="ic" viewBox="0 0 24 24"><use href="#i-${id}"/></svg></span>`; // a tile the size of the rarest find's card
-const summary = J => `<div class="jsum">
-    <div class="jkick">Your journey</div>
+// a shared journey is someone else's: the same facts, without "you"
+const summary = (J, shared) => `<div class="jsum">
+    <div class="jkick">${shared ? 'A music journey' : 'Your journey'}</div>
     <h2>${J.steps.length} artists in ${span(J)}.</h2>
-    ${J.genres ? `<div class="jrow">${icon('split')}<p>You started in <b>${esc(upper1(J.genres.start))}</b> and branched into ${J.genres.count} more genre${J.genres.count > 1 ? 's' : ''}. Newest: <b>${esc(upper1(J.genres.newest))}</b>, ${new Date(J.genres.since).getUTCFullYear()}.</p></div>` : ''}
-    ${J.niche ? `<div class="jrow">${icon(J.niche.to < J.niche.from ? 'down' : 'up')}<p>Your finds got <b>${times(J.niche.ratio)} more ${J.niche.to < J.niche.from ? 'niche' : 'mainstream'}</b>: from about ${fmtN(round2(J.niche.from))} listeners to ${fmtN(round2(J.niche.to))}.</p></div>` : ''}
-    ${J.rarest ? `<div class="jrow">${card(J.rarest, 72)}<p>Your rarest find: <b>${esc(J.rarest.name)}</b>, ${fmtN(J.rarest.listeners)} listeners.</p></div>` : ''}
-    <div class="jacts"><button class="primary jdone"><svg class="ic" viewBox="0 0 24 24"><use href="#i-map"/></svg>Back to my map</button></div>
-  </div>`; // jacts: room for a Share button beside it later
+    ${J.genres ? `<div class="jrow">${icon('split')}<p>${shared ? 'Started' : 'You started'} in <b>${esc(upper1(J.genres.start))}</b> and branched into ${J.genres.count} more genre${J.genres.count > 1 ? 's' : ''}. Newest: <b>${esc(upper1(J.genres.newest))}</b>, ${new Date(J.genres.since).getUTCFullYear()}.</p></div>` : ''}
+    ${J.niche ? `<div class="jrow">${icon(J.niche.to < J.niche.from ? 'down' : 'up')}<p>${shared ? 'The finds' : 'Your finds'} got <b>${times(J.niche.ratio)} more ${J.niche.to < J.niche.from ? 'niche' : 'mainstream'}</b>: from about ${fmtN(round2(J.niche.from))} listeners to ${fmtN(round2(J.niche.to))}.</p></div>` : ''}
+    ${J.rarest ? `<div class="jrow">${card(J.rarest, 72)}<p>${shared ? 'Rarest' : 'Your rarest'} find: <b>${esc(J.rarest.name)}</b>, ${fmtN(J.rarest.listeners)} listeners.</p></div>` : ''}
+    <div class="jacts"><button class="primary jdone"><svg class="ic" viewBox="0 0 24 24"><use href="#i-map"/></svg>${shared ? 'Explore the map' : 'Back to my map'}</button>
+      ${shared ? '<button class="jmake"><svg class="ic" viewBox="0 0 24 24"><use href="#i-upload"/></svg>Make your own</button>'
+        : '<button class="jshare"><svg class="ic" viewBox="0 0 24 24"><use href="#i-link"/></svg>Share</button>'}</div>
+    ${shared ? '' : '<p class="jhint">The link holds your artists, the month you found each, their genres and links. Nothing is uploaded.</p>'}
+  </div>`;
 
 // ---------- the graph's state during the tour ----------
 // Classes on the graph's own elements: the graph goes dark; per artist 0 dark, 1 links drawing in, 2 lit and
@@ -158,7 +162,8 @@ function stage(svg) {
 // ---------- the tour ----------
 let current = null;
 
-export function openJourney(graph, threshold, view) {
+// opts: { share: () => Promise<link> } on your own map; { shared: true, make() } on a shared one
+export function openJourney(graph, threshold, view, opts = {}) {
   closeJourney();
   view.deselect();
   const J = buildJourney(graph, threshold, new Set([...view.svg.querySelectorAll('g.node.hidden')].map(g => g.__data__.id)));
@@ -209,8 +214,19 @@ export function openJourney(graph, threshold, view) {
     time.textContent = fmtRange([J.steps[0], J.steps.at(-1)]);
     await view.fitAnimated(2200);
     if (my !== token) return;
-    const fin = root.appendChild(Object.assign(document.createElement('div'), { className: 'jfin', innerHTML: summary(J) }));
+    const fin = root.appendChild(Object.assign(document.createElement('div'), { className: 'jfin', innerHTML: summary(J, opts.shared) }));
     const done = fin.querySelector('.jdone'); done.onclick = closeJourney; done.focus();
+    const make = fin.querySelector('.jmake'); if (make) make.onclick = () => { closeJourney(); opts.make(); };
+    const share = fin.querySelector('.jshare');
+    if (share) { // packed ahead, so the click can copy at once (Safari only lets a click write the clipboard straight away)
+      let url; opts.share().then(l => { url = location.origin + location.pathname + l; }).catch(() => { share.disabled = true; });
+      share.onclick = async () => {
+        if (!url) return;
+        const say = t => { share.lastChild.textContent = t; setTimeout(() => { share.lastChild.textContent = 'Share'; }, 2500); };
+        if (navigator.share && matchMedia('(hover: none)').matches) { try { await navigator.share({ title: 'My music journey', url }); } catch {} return; }
+        try { await navigator.clipboard.writeText(url); say('Link copied'); } catch { prompt('Copy this link', url); }
+      };
+    }
   };
   const go = async k => {
     if (!steps) steps = chunkSteps(J.steps, view.cam());

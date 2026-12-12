@@ -7,6 +7,7 @@ import { demoData, addDemoCovers } from './demo.js';
 import { fetchCovers } from './covers.js';
 import { unzip } from './unzip.js';
 import { openJourney } from './journey.js';
+import { packShare, unpackShare } from './share.js';
 
 const $ = id => document.getElementById(id);
 const els = {
@@ -72,16 +73,22 @@ addEventListener('dragenter', e => {
 els.empty.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
 els.empty.addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; els.empty.classList.remove('dragging'); if (hasFiles(e)) readFiles(e.dataTransfer.files); });
 
-function show(artists, enrich, label, note = '') {
-  const graph = buildGraph(artists, enrich);
+// mode: { demo } for the demo (its share link regenerates the made-up covers), { shared } for someone's share link
+function show(graph, label, note = '', mode = {}) {
   const layout = layoutGraph(graph);
+  if (!mode.shared && location.hash) history.replaceState(null, '', location.pathname + location.search); // a map of your own: the share link is done with
   view?.destroy();
   setLanding(false);
   document.body.classList.add('has-graph');
+  // on someone else's map the New graph button says so in words: it's the way to your own
+  document.body.classList.toggle('shared', !!mode.shared);
+  els.newGraph.setAttribute('aria-label', mode.shared ? 'Make your own' : 'New graph');
   els.source.textContent = label;
   view = renderGraph(els.svg, els.tip, graph, layout);
   els.playJourney.hidden = false;
-  els.playJourney.onclick = () => openJourney(graph, +els.slider.value, view);
+  els.playJourney.onclick = () => openJourney(graph, +els.slider.value, view, mode.shared
+    ? { shared: true, make: () => setLanding(true) }
+    : { share: () => packShare(graph, +els.slider.value, { demo: mode.demo }) });
   const count = c => { els.ecount.textContent = `Showing ${c} of ${graph.edges.length}`; }; // "links" is in the heading
   view.setHideRedundant(!els.showRedundant.checked);
   count(view.setThreshold(+els.slider.value));
@@ -132,7 +139,7 @@ els.build.addEventListener('click', async () => {
     await fetchCovers(artists.flatMap(stackAlbums).filter(Boolean), (i, n) => status(`Fetching album covers ${i}/${n} (cached after the first run)`));
     const note = (enrich.unmatched ? ` · ${enrich.unmatched} not found on MusicBrainz` : '')
       + (enrich.failed ? ` · ${enrich.failed} couldn't be looked up (MusicBrainz busy?), try again later` : '');
-    show(artists, enrich, 'Your history', note);
+    show(buildGraph(artists, enrich), 'Your history', note);
   } catch (err) {
     status(err.message || String(err), 'error');
   } finally { updateBuildState(); }
@@ -142,12 +149,39 @@ els.demo.addEventListener('click', () => {
   const { records: demo, enrich } = demoData();
   const artists = selectArtists(buildArtists(parsePlays(demo)));
   addDemoCovers(artists);
-  show(artists, enrich, 'Demo listener (made-up artists)');
+  show(buildGraph(artists, enrich), 'Demo listener (made-up artists)', '', { demo: true });
 });
 els.fit.addEventListener('click', () => view?.fit());
 els.home.addEventListener('click', () => view?.home());
 els.zoomIn.addEventListener('click', () => view?.zoomBy(1.5));
 els.zoomOut.addEventListener('click', () => view?.zoomBy(1 / 1.5));
 slid();
-setLanding(true);
+if (!location.hash.startsWith('#j1.')) setLanding(true); // a share link opens straight onto its map
 updateBuildState();
+
+// a share link (#j1.…): someone's journey, packed into the link. It opens on a title card over their map; Play runs
+// the Journey, which ends on the map; "Make your own" opens the landing
+async function openShared() {
+  let g;
+  try { g = await unpackShare(location.hash); } catch (err) { setLanding(true); status(err.message, 'error'); return; }
+  if (!g) return;
+  if (g.demo) addDemoCovers(g.nodes);
+  els.slider.value = g.threshold; slid();
+  show(g, 'Shared journey', '', { shared: true });
+  const years = [g.nodes[0], g.nodes.at(-1)].map(n => new Date(n.first).getUTCFullYear());
+  const intro = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'shared-intro' }));
+  intro.innerHTML = `<div class="sintro" role="dialog" aria-modal="true" aria-labelledby="sintro-title">
+    <svg class="slogo" viewBox="0 0 100 100" aria-hidden="true"><use href="#i-logo"/></svg>
+    <div class="jkick">A music journey</div>
+    <h1 id="sintro-title">${g.nodes.length} artists, ${years[0]}${years[1] > years[0] ? `–${years[1]}` : ''}</h1>
+    <div class="jacts"><button class="primary splay"><svg class="ic" viewBox="0 0 24 24"><use href="#i-play"/></svg>Play the journey</button>
+      <button class="smap"><svg class="ic" viewBox="0 0 24 24"><use href="#i-map"/></svg>Explore the map</button></div>
+    <button class="link smake">Make your own</button></div>`;
+  $('chrome').inert = true;
+  const close = () => { intro.remove(); $('chrome').inert = false; };
+  intro.querySelector('.splay').onclick = () => { close(); els.playJourney.click(); };
+  intro.querySelector('.smap').onclick = close;
+  intro.querySelector('.smake').onclick = () => { close(); setLanding(true); };
+  intro.querySelector('.splay').focus();
+}
+openShared();

@@ -51,6 +51,7 @@ export const STYLE = {
 };
 
 const fmtDate = d3.utcFormat('%b %-d, %Y');
+const fmtMonth = d3.utcFormat('%B %Y');
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // The album of the artist's first song (the way in): the top card of its stack
 const wayInAlbum = n => n.albums?.get(n.tracks?.get(n.firstTrack)?.album);
@@ -243,6 +244,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     tipEl.style.transform = `translate(${Math.max(4, x)}px,${Math.max(4, y)}px)`;
   };
   const hideTip = () => { tipEl.hidden = true; };
+  const touch = () => matchMedia('(hover: none)').matches; // no hover: song tooltips open on a tap instead
   // the selected artist's or link's details: a card that's part of the graph, so it pans and zooms with it and
   // is left behind when you pan away (placed in redraw from its world position)
   const panel = tipEl.parentNode.appendChild(Object.assign(document.createElement('div'), { id: 'details', className: 'pop', hidden: true }));
@@ -266,9 +268,9 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   panel.addEventListener('click', ev => { const b = ev.target.closest('[data-rarity]'); if (b) openKey(b.dataset.rarity); });
   const alsoBuiltOn = n => [...redundant].filter(e => e.target === n.id).sort((a, b) => b.weight - a.weight).map(e => e.s.name);
   const details = n => `${title(n, 'button')}
-    <div class="row"><span>First listen</span><span>${fmtDate(new Date(n.first))}</span></div>
+    <div class="row"><span>First listen</span><span>${(n.approx ? fmtMonth : fmtDate)(new Date(n.first))}</span></div>
     <div class="row"><span>First song</span><span>${esc(n.firstTrack)}${wayInAlbum(n) ? ` <small>(${esc(wayInAlbum(n).name)})</small>` : ''}</span></div>
-    <div class="row"><span>Your plays</span><span>${n.plays.toLocaleString()}</span></div>
+    ${n.plays ? `<div class="row"><span>Your plays</span><span>${n.plays.toLocaleString()}</span></div>` : ''}
     <div class="row"><span>ListenBrainz listeners</span><span>${n.listeners ? n.listeners.toLocaleString() : '—'}</span></div>
     ${alsoBuiltOn(n).length ? `<div class="row"><span>Also built on</span><span>${alsoBuiltOn(n).map(esc).join(', ')} <small>(through the links shown)</small></span></div>` : ''}
     ${n.rarity && !showFrames ? `<div class="row"><span>Rarity</span><span><button class="link" data-rarity="${n.rarity}">${tierName(n.rarity)}</button></span></div>` : ''}
@@ -279,9 +281,9 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     <div class="row"><span>${esc(e.s.name)}'s first song</span><span>${esc(e.s.firstTrack)}</span></div>
     <div class="row"><span>${esc(e.t.name)}'s first song</span><span>${esc(e.t.firstTrack)}</span></div>
     <div class="row strong"><span>Confidence</span><span>${e.weight.toFixed(2)}</span></div>
-    <div class="row"><span>Similarity</span><span>${e.similarity.toFixed(2)} <small>(artist ${e.artistMatch.toFixed(2)}, tags ${e.tagOverlap.toFixed(2)})</small></span></div>
+    ${e.similarity === undefined ? '' : `<div class="row"><span>Similarity</span><span>${e.similarity.toFixed(2)} <small>(artist ${e.artistMatch.toFixed(2)}, tags ${e.tagOverlap.toFixed(2)})</small></span></div>
     <div class="row"><span>Groundwork</span><span>${e.groundwork.toFixed(2)} <small>(${e.playsBefore} plays before)</small></span></div>
-    <div class="row"><span>Recency</span><span>${e.recency.toFixed(2)} <small>(${Math.round(e.gapDays)} day gap)</small></span></div>`;
+    <div class="row"><span>Recency</span><span>${e.recency.toFixed(2)} <small>(${Math.round(e.gapDays)} day gap)</small></span></div>`}`; // a shared map's links carry the confidence only
 
   // --- edges (positions never change, so paths are computed once above)
   let edgeSel = gEdges.selectAll('g');
@@ -493,8 +495,10 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     svg.classed('focused', !!open);
     // on the other side of the artist from its songs, centred on it: above the stack, or below the name
     showCard(open && details(open.n), (w, h) => {
-      const n = open.n, gap = 16, down = open.at(0)[1] > 0;
-      return [n.x - w / 2, down ? n.y - R - peek(n) - gap - h : n.y + R + 34 + gap];
+      const n = open.n, gap = 16, down = open.at(0)[1] > 0, k = transform.k, W = svgEl.clientWidth, cx = transform.applyX(n.x);
+      // phones: centred, it would cover the links leaving the artist's top or bottom, so it hangs to the side of them
+      const x = W >= 640 ? n.x - w / 2 : cx + 12 + w * k <= W - 8 ? n.x + 12 / k : n.x - 12 / k - w;
+      return [x, down ? n.y - R - peek(n) - gap - h : n.y + R + 34 + gap];
     }, true);
     drawFlyout(); styleEdges(); styleNodes(); redraw();
   }
@@ -569,7 +573,8 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
       })
         .on('mouseenter', (ev, x) => { marker = x.s.first; redraw(); })
         .on('mousemove', (ev, x) => showTip(ev, songTip(d.n, x)))
-        .on('mouseleave', () => { marker = null; redraw(); hideTip(); });
+        .on('mouseleave', () => { marker = null; redraw(); hideTip(); })
+        .on('click', (ev, x) => { if (touch()) { marker = x.s.first; redraw(); showTip(ev, songTip(d.n, x)); } }); // no hover: a tap pins it until the next touch
       // cards ignore the pointer until they land, so one passing over the artist doesn't steal its hover
       const land = function () { this.style.pointerEvents = ''; };
       tiles.transition(out).attr('transform', (x, i) => to(d, i)).on('end', land);
@@ -579,7 +584,8 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
         g.append('path').attr('d', shape);
         g.append('text').attr('dy', '0.35em');
         return g;
-      }).on('mousemove', ev => showTip(ev, moreTip(d.n, d.more))).on('mouseleave', hideTip);
+      }).on('mousemove', ev => showTip(ev, moreTip(d.n, d.more))).on('mouseleave', hideTip)
+        .on('click', ev => { if (touch()) showTip(ev, moreTip(d.n, d.more)); });
       more.transition(out).attr('transform', to(d, d.tiles.length)).attr('opacity', 1).on('end', land);
       more.select('text').text(`+${d.more.length} more`);
     });
@@ -628,7 +634,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
 
 
   // a click may wobble up to 5 px and still count as a click; further is a pan
-  const zoom = d3.zoom().scaleExtent([0.02, 4]).clickDistance(5).on('zoom', ev => { transform = ev.transform; redraw(); });
+  const zoom = d3.zoom().scaleExtent([0.02, 4]).clickDistance(5).on('start', hideTip).on('zoom', ev => { transform = ev.transform; redraw(); });
   svg.call(zoom).on('dblclick.zoom', null);
   // default view: close up, a few portraits wide, starting at the first artist you heard
   const across = () => Math.max(1, Math.min(STYLE.PORTRAITS_ACROSS, svgEl.clientWidth / STYLE.MIN_PORTRAIT_PX));

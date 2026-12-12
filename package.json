@@ -6,7 +6,7 @@
     "dev": "vite --port 5173",
     "build": "vite build",
     "preview": "vite preview --port 5173",
-    "check": "node test/pipeline.mjs && node --no-warnings test/portraits.mjs"
+    "check": "node test/pipeline.mjs && node --no-warnings test/portraits.mjs && node test/share.mjs"
   },
   "keywords": [],
   "author": "",

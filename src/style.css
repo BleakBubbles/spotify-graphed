@@ -29,6 +29,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .topleft{position:absolute;top:14px;left:14px;display:flex;gap:8px;max-width:calc(100% - 90px)}
 .brand{display:flex;align-items:center;gap:10px;height:40px;min-width:0;background:#121212ee;border-radius:500px;padding:0 18px 0 14px;box-shadow:0 8px 24px #000a}
 #new-graph{flex:none;box-shadow:0 8px 24px #000a}
+#new-graph span{display:none}
+.shared #new-graph{display:flex;align-items:center;width:auto;padding:0 16px 0 12px;gap:8px;border-radius:500px;background:var(--ink);color:#000} /* someone else's map: the way to your own, in words */
+.shared #new-graph span{display:inline}
+.shared #new-graph::after{content:none} /* it says its name already */
 .brand>.ic{width:26px;height:26px} /* the logo */
 .brand b{white-space:nowrap}
 #source{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -87,6 +91,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @keyframes toast{0%{opacity:0}6%,80%{opacity:1}100%{opacity:0;visibility:hidden}}
 @media (max-width:640px){
   #source{display:none} /* the brand and the button beside it are enough on a phone */
+  .shared .brand{padding:0 7px}.shared .brand b{display:none} /* just the logo, to fit "Make your own" */
   #opts{top:66px;left:14px;width:auto} /* under the brand; its button stays in the corner above */
   .ohead:first-child{padding-right:0}
   #toast-slot #status{max-width:80%}
@@ -103,6 +108,7 @@ main{position:relative;overflow:hidden}
 .edge .line{transition:stroke .12s}
 .edge:hover .line,.edge.picked .line{stroke:var(--ink)} /* hover says "clickable"; the selected link stays bright */
 @media (pointer:coarse){.edge .hit{stroke-width:24px}} /* a finger needs a wider target than a cursor */
+@media (pointer:coarse){.stack .grp:has(#zoom-in){display:none}} /* pinching zooms; back to start and fit stay */
 .node{cursor:pointer;transition:opacity .15s}
 .node .hit{fill:transparent}
 .node .stack{pointer-events:none}
@@ -326,6 +332,14 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 .jacts{display:flex;gap:12px;flex-wrap:wrap;margin-top:4px}
 .jacts button{display:flex;gap:10px;align-items:center;padding:12px 28px 12px 22px;font-size:16px}
 .jacts .ic{width:20px;height:20px}
+.jhint{margin:0;font-size:13px;color:var(--muted)}
+/* a share link opens on a title card over the sharer's map */
+#shared-intro{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:#000a}
+.sintro{width:min(520px,100%);box-sizing:border-box;background:#121212f2;border:1px solid #ffffff1a;border-radius:16px;padding:28px;display:flex;flex-direction:column;gap:14px;animation:jup .5s both}
+.sintro .slogo{width:44px;height:44px;color:var(--ink)}
+.sintro h1{margin:0;font-size:clamp(30px,6vw,44px);line-height:1.05;letter-spacing:-.02em}
+.sintro .smake{align-self:flex-start;background:none;border:0;padding:0;min-height:0;color:var(--muted);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.sintro .smake:hover{color:var(--ink);transform:none}
 /* a legendary find: a sudden burst as the frame lands (.24s into rv-legend); it lingers, fading out gradually: a white core, a ring, sparks flying out */
 .jburst{position:absolute;width:0;height:0}
 .jburst i{position:absolute;left:0;top:0;border-radius:50%;opacity:0}

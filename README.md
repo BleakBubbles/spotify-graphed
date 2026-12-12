@@ -44,6 +44,7 @@ To try the function locally: `npm run build`, then `npx wrangler pages dev dist`
 | `src/render.js` | SVG drawing: endless grid, portraits, orthogonal links, zoom, slider, hover, song flyout. Tunables in `STYLE` |
 | `src/demo.js` | Synthetic listener and fake enrichment data |
 | `src/journey.js` | The Journey: a full-screen tour of your discovery on the graph itself. Tunables in `JOURNEY` |
+| `src/share.js` | Share links: the Journey's map packed into the link's `#j1.` fragment, never sent to a server; unpacking checks every field |
 
 ### Link weight (confidence)
 
