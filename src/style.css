@@ -373,6 +373,7 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 /* the graph during the tour: dark until reached; lit artists stay at half strength (the trail), the current
    ones full, flashing as they light. Links draw on (dash offset), then a pulse runs along the current ones */
 svg.tour{pointer-events:none}
+body:has(#journey) flooper-widget{display:none} /* the feedback button: no controls over the tour */
 svg.tour .node{opacity:.07;transition:opacity .6s}
 svg.tour .node.seen{opacity:.5}
 svg.tour .node.src{opacity:.75} /* where the current step's links start: above the trail, below the step's own artists */

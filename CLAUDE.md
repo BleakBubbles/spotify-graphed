@@ -149,6 +149,7 @@ weight     = similarity^0.7 × √groundwork × √recency          (0..1)
 
 ## Known risks / unknowns
 
+- **The feedback button (Flooper, Dec 2026, Max) is a third-party script** (`index.html`), loaded fresh from flooper.app on every visit, so it can read anything on the page. As read on 13 Dec 2026 it sends only what a visitor submits, plus the page address without its `#` (share links stay private) and browser details. Pointing at the map picks the whole `#graph` and sends its `aria-label`: keep that label, or the first artists' names go instead. Hidden during the Journey.
 - **MusicBrainz search is often busy (503).** Each busy lookup retries for about 15 s before giving up, but with batches a 150-artist build needs far fewer lookups.
 - **ListenBrainz has a bot check** (seen 12 Dec 2026: after a burst of script requests, `api.listenbrainz.org` answered with a "Verifying your browser" HTML page, status 200 or 401). If browsers ever get it on the popularity call, those artists have no listener counts or rarity tiers; the status line says how many (`client.uncounted`).
 - ListenBrainz Labs could change shape without notice.
