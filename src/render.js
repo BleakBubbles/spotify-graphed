@@ -227,7 +227,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   const gAxis = svg.append('g').attr('class', 'axis');
   const gLaneLabels = svg.append('g').attr('class', 'lane-labels');
 
-  let threshold = 0.25, transform = d3.zoomIdentity, hovered = null;
+  let threshold = 0.3, transform = d3.zoomIdentity, hovered = null;
   let open = null;   // { n, ...geometry }: the artist whose songs are flown out, and where they go (placeFlyout)
   let picked = null; // the selected link; one thing is selected at a time, an artist (open) or a link
   let card = null;   // world position of the selected thing's card (top left), fixed when it's selected
