@@ -25,7 +25,8 @@ To try the function locally: `npm run build`, then `npx wrangler pages dev dist`
 | `src/graph.js` | Builds links and their weights. All tunables are in `PARAMS` |
 | `src/layout.js` | One-time layout: x = first listen, y = force simulation (genre lanes and strong same-genre links). Tunables in `LAYOUT` |
 | `src/render.js` | SVG drawing: endless grid, portraits, orthogonal links, zoom, slider, hover, song flyout. Tunables in `STYLE` |
-| `src/demo.js` | Synthetic listener and fake enrichment data |
+| `src/demo.js` | The demo: a made-up listener of real artists |
+| `src/demo-data.js` | Its snapshot of real songs, covers, tags, listener counts and similarity |
 | `src/journey.js` | The Journey: a full-screen tour of your discovery on the graph itself. Tunables in `JOURNEY` |
 | `src/share.js` | Share links: the Journey's map packed into the link's `#j1.` fragment, never sent to a server; unpacking checks every field |
 

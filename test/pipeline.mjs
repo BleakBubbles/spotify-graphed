@@ -6,7 +6,7 @@ const { records, enrich } = demoData();
 const plays = parsePlays(records);
 console.log('records', records.length, 'plays', plays.length);
 const arts = buildArtists(plays);
-console.log('Velvet Static first', new Date(arts.get('Velvet Static').first).toISOString().slice(0,10), arts.get('Velvet Static').firstTrack);
+console.log('Slowdive first', new Date(arts.get('Slowdive').first).toISOString().slice(0,10), arts.get('Slowdive').firstTrack);
 const sel = selectArtists(arts);
 const g = buildGraph(sel, enrich);
 console.log('nodes', g.nodes.length, 'edges', g.edges.length, 'lanes', g.lanes);

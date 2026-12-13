@@ -79,10 +79,11 @@ export function chunkSteps(steps, { W, H, P }) {
 }
 
 // ---------- words and cards ----------
-// a transition, nothing else: every drawn link in, strongest first, then the artist ("A, B → C"; just "C" with none)
-const transition = (s, srcs) => `<li>${srcs.length ? `<span class="jfrom">${srcs.map(n => esc(n.name)).join(', ')}</span><span class="jarr">→</span>` : ''}<b>${esc(s.n.name)}</b></li>`;
+// a transition, nothing else: every drawn link in, strongest first, then the new artist, marked by its cover
+// ("A, B → [cover] C"; just "[cover] C" with none)
+const transition = (s, srcs) => `<li>${srcs.length ? `<span class="jfrom">${srcs.map(n => esc(n.name)).join(', ')}</span>` : ''}<b class="jnew">${srcs.length ? '<span class="jarr">→</span>' : ''}${card(s.n, 28)}${esc(s.n.name)}</b></li>`;
 const flare = n => (RANK[n.rarity] ?? 0) >= 2 ? `only ${fmtN(n.listeners)} people on ListenBrainz listen to them.` : '';
-// a small cover, its rarity frame a border in the tier's metal (pins and the summary)
+// a small cover, its rarity frame a border in the tier's metal (pins, the list and the summary)
 function card(n, size) {
   const T = STYLE.FRAMES[n.rarity], cover = n.albums?.get(n.tracks?.get(n.firstTrack)?.album)?.cover ?? n.image;
   const ini = n.name.split(/\s+/).slice(0, 2).map(w => [...w][0]).join('').toUpperCase();

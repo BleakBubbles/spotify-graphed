@@ -73,22 +73,23 @@ addEventListener('dragenter', e => {
 els.empty.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
 els.empty.addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; els.empty.classList.remove('dragging'); if (hasFiles(e)) readFiles(e.dataTransfer.files); });
 
-// mode: { demo } for the demo (its share link regenerates the made-up covers), { shared } for someone's share link
+// mode: { demo } for the demo, { shared } for someone's share link
 function show(graph, label, note = '', mode = {}) {
   const layout = layoutGraph(graph);
   if (!mode.shared && location.hash) history.replaceState(null, '', location.pathname + location.search); // a map of your own: the share link is done with
   view?.destroy();
   setLanding(false);
   document.body.classList.add('has-graph');
-  // on someone else's map the New graph button says so in words: it's the way to your own
-  document.body.classList.toggle('shared', !!mode.shared);
-  els.newGraph.setAttribute('aria-label', mode.shared ? 'Make your own' : 'New graph');
+  // on the demo or someone else's map the New graph button says so in words: it's the way to your own
+  const guest = !!(mode.shared || mode.demo);
+  document.body.classList.toggle('guest', guest);
+  els.newGraph.setAttribute('aria-label', guest ? 'Make your own' : 'New graph');
   els.source.textContent = label;
   view = renderGraph(els.svg, els.tip, graph, layout);
   els.playJourney.hidden = false;
   els.playJourney.onclick = () => openJourney(graph, +els.slider.value, view, mode.shared
     ? { shared: true, make: () => setLanding(true) }
-    : { share: () => packShare(graph, +els.slider.value, { demo: mode.demo }) });
+    : { share: () => packShare(graph, +els.slider.value) });
   const count = c => { els.ecount.textContent = `Showing ${c} of ${graph.edges.length}`; }; // "links" is in the heading
   view.setHideRedundant(!els.showRedundant.checked);
   count(view.setThreshold(+els.slider.value));
@@ -149,7 +150,7 @@ els.demo.addEventListener('click', () => {
   const { records: demo, enrich } = demoData();
   const artists = selectArtists(buildArtists(parsePlays(demo)));
   addDemoCovers(artists);
-  show(buildGraph(artists, enrich), 'Demo listener (made-up artists)', '', { demo: true });
+  show(buildGraph(artists, enrich), 'Demo (made-up listener)', '', { demo: true });
 });
 els.fit.addEventListener('click', () => view?.fit());
 els.home.addEventListener('click', () => view?.home());
@@ -165,7 +166,6 @@ async function openShared() {
   let g;
   try { g = await unpackShare(location.hash); } catch (err) { setLanding(true); status(err.message, 'error'); return; }
   if (!g) return;
-  if (g.demo) addDemoCovers(g.nodes);
   els.slider.value = g.threshold; slid();
   show(g, 'Shared journey', '', { shared: true });
   const years = [g.nodes[0], g.nodes.at(-1)].map(n => new Date(n.first).getUTCFullYear());

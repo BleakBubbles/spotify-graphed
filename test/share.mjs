@@ -37,7 +37,7 @@ assert.equal(await unpackShare('#other'), null);
 // hostile links: tampered fields, bad encoding, a deflate bomb
 const { deflateRawSync } = await import('node:zlib');
 const make = obj => SHARE.PREFIX + deflateRawSync(JSON.stringify(obj)).toString('base64url');
-const base = { v: 1, demo: 0, t: 0.25, lanes: ['pop'], nodes: [['A', 240, 0, 100, 'x', '', '', ['pop']], ['B', 241, 0, 100, 'y', '', '', []]], edges: [[0, 1, 500]] };
+const base = { v: 1, t: 0.25, lanes: ['pop'], nodes: [['A', 240, 0, 100, 'x', '', '', ['pop']], ['B', 241, 0, 100, 'y', '', '', []]], edges: [[0, 1, 500]] };
 assert.equal((await unpackShare(make(base))).edges.length, 1);
 const broken = [
   { ...base, nodes: [base.nodes[1], base.nodes[0]] },                 // months out of order

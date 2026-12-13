@@ -39,16 +39,16 @@ async function inflate(bytes) { // capped, so a tiny link can't unpack into some
 }
 
 /** The fragment (starting '#j1.') for a graph: its artists, and its links at or above `threshold`. */
-export async function packShare(graph, threshold, { demo = false } = {}) {
+export async function packShare(graph, threshold) {
   const idx = new Map(graph.nodes.map((n, i) => [n.id, i]));
   const nodes = graph.nodes.map(n => [n.name, month(n.first), graph.lanes.indexOf(n.lane), n.listeners || 0,
-    n.firstTrack ?? '', wayIn(n)?.name ?? '', demo ? '' : packImg(wayIn(n)?.cover ?? n.image), n.tags.slice(0, 3)]);
+    n.firstTrack ?? '', wayIn(n)?.name ?? '', packImg(wayIn(n)?.cover ?? n.image), n.tags.slice(0, 3)]);
   const edges = graph.edges.filter(e => e.weight >= threshold).map(e => [idx.get(e.source), idx.get(e.target), Math.round(e.weight * 1000)]);
-  return SHARE.PREFIX + b64url(await deflate(JSON.stringify({ v: 1, demo: demo ? 1 : 0, t: threshold, lanes: graph.lanes, nodes, edges })));
+  return SHARE.PREFIX + b64url(await deflate(JSON.stringify({ v: 1, t: threshold, lanes: graph.lanes, nodes, edges })));
 }
 
 /**
- * A graph from a fragment, shaped like buildGraph's ({ nodes, edges, lanes }) plus { threshold, demo }; null if
+ * A graph from a fragment, shaped like buildGraph's ({ nodes, edges, lanes }) plus { threshold }; null if
  * the fragment isn't a share link. Throws on a broken or tampered link.
  */
 export async function unpackShare(hash) {
@@ -91,5 +91,5 @@ export async function unpackShare(hash) {
     };
   });
   const edges = d.edges.map(([s, t, w]) => ({ source: nodes[s].id, target: nodes[t].id, weight: w / 1000 }));
-  return { nodes, edges, lanes: d.lanes, threshold: d.t, demo: !!d.demo };
+  return { nodes, edges, lanes: d.lanes, threshold: d.t };
 }

@@ -26,13 +26,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .tip-off::after{display:none!important} /* a click hides the tooltip until the pointer comes back */
 #chrome{position:absolute;inset:0;pointer-events:none;z-index:3}
 #chrome :is(button,label,input,#opts,.brand){pointer-events:auto}
-.topleft{position:absolute;top:14px;left:14px;display:flex;gap:8px;max-width:calc(100% - 90px)}
+.topleft{position:absolute;top:14px;left:14px;display:flex;gap:8px;max-width:calc(100% - 316px)} /* clear of the options card: the source is cut short first */
 .brand{display:flex;align-items:center;gap:10px;height:40px;min-width:0;background:#121212ee;border-radius:500px;padding:0 18px 0 14px;box-shadow:0 8px 24px #000a}
 #new-graph{flex:none;box-shadow:0 8px 24px #000a}
 #new-graph span{display:none}
-.shared #new-graph{display:flex;align-items:center;width:auto;padding:0 16px 0 12px;gap:8px;border-radius:500px;background:var(--ink);color:#000} /* someone else's map: the way to your own, in words */
-.shared #new-graph span{display:inline}
-.shared #new-graph::after{content:none} /* it says its name already */
+.guest #new-graph{display:flex;align-items:center;width:auto;padding:0 16px 0 12px;gap:8px;border-radius:500px;background:var(--ink);color:#000} /* the demo or someone else's map: the way to your own, in words */
+.guest #new-graph span{display:inline}
+.guest #new-graph::after{content:none} /* it says its name already */
 .brand>.ic{width:26px;height:26px} /* the logo */
 .brand b{white-space:nowrap}
 #source{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -89,9 +89,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #toast-slot #status:not([data-kind=error]){animation:toast 5s both}
 #toast-slot #status:empty{display:none}
 @keyframes toast{0%{opacity:0}6%,80%{opacity:1}100%{opacity:0;visibility:hidden}}
+@media (max-width:700px){.guest .brand{padding:0 7px}.guest .brand :is(b,#source){display:none}} /* just the logo, to fit "Make your own" */
 @media (max-width:640px){
   #source{display:none} /* the brand and the button beside it are enough on a phone */
-  .shared .brand{padding:0 7px}.shared .brand b{display:none} /* just the logo, to fit "Make your own" */
+  .topleft{max-width:calc(100% - 90px)} /* only the options button beside it here */
   #opts{top:66px;left:14px;width:auto} /* under the brand; its button stays in the corner above */
   .ohead:first-child{padding-right:0}
   #toast-slot #status{max-width:80%}
@@ -300,11 +301,14 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 .jnote.wait{visibility:hidden}
 /* capped at four and a half rows (two and a half on phones), the half row saying there's more: a busy step scrolls,
    following its rows as they come in */
-.jlist{--rows:4.5;max-height:calc(var(--rows) * (1.3em + 6px) + 22px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff33 transparent;
+.jlist{--rows:4.5;max-height:calc(var(--rows) * (28px + 6px) + 22px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff33 transparent;
   position:relative;font-size:19px;list-style:none;margin:0;padding:14px 20px;display:grid;align-content:start;gap:6px;background:#121212e6;border:1px solid #ffffff1a;border-radius:16px;box-shadow:0 12px 40px #000c}
-.jlist li{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;line-height:1.3}
+.jlist li{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;line-height:28px} /* as tall as the covers */
 @media (max-width:640px){.jlist{--rows:2.5}}
 .jfrom{color:#b3b3b3}
+.jnew{display:inline-flex;align-items:center;gap:8px} /* the artist being introduced: the only one with its cover */
+.jlist .jcard{--bw:2px!important;box-shadow:none;transition:outline-color .3s}
+.jlist li:not(.on) .jcard{outline-color:transparent} /* the frame waits for its reveal on the map */
 .jlist li{transition:opacity .3s;opacity:.4} /* rows wait slightly faded, readable, and come in one by one as their links draw */
 .jlist li.on{opacity:1}
 .jarr{color:var(--muted)}
@@ -314,7 +318,7 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 .jctl :is(.jprev,.jnext):hover{color:var(--ink)}
 .jctl .jplay{width:36px;height:36px;padding:0;display:grid;place-items:center;border-radius:50%;background:#fff;color:#000} /* Spotify's play button */
 .jplay .ic{width:18px;height:18px}
-.jpos{color:var(--muted);font-size:13px;font-weight:700;padding:0 6px}
+.jpos{white-space:nowrap;color:var(--muted);font-size:13px;font-weight:700;padding:0 6px}
 /* a starting point the camera couldn't fit, pinned at the screen's edge, its arrow pointing the way */
 .jpin{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;animation:jup .5s both}
 .jpin span{font-size:12px;font-weight:700;color:#ddd;max-width:110px;text-align:center;line-height:1.2}
