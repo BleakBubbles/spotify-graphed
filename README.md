@@ -24,8 +24,9 @@ Click **Try the demo** for a made-up listener with made-up artists.
 
 Build command `npm run build`, output folder `dist`. The `functions/` folder deploys with it: `functions/api/fanart/[mbid].js` is a small proxy that calls fanart.tv with a key kept on Cloudflare, so portraits from fanart.tv work without the key ever reaching the browser.
 
-1. In the Pages project settings, add a **secret** named `FANART_KEY` with your fanart.tv key (a project key for a public site). Don't use a `VITE_` variable here: those are built into the public JavaScript.
-2. Deploy. Without the secret, the site still works, with Wikidata portraits only.
+1. In the Cloudflare dashboard: **Workers & Pages → Create application**, then the link to **Pages** at the bottom of the page (the main button makes a Worker, which wouldn't pick up `functions/`) → **Import an existing Git repository** → this repo.
+2. Production branch `main`, build command `npm run build`, output directory `dist`. No environment variables are needed. **Save and Deploy**; after that every push to `main` deploys.
+3. Optional, for fanart.tv portraits: **Settings → Variables and Secrets → Add**, name `FANART_KEY`, your fanart.tv key (a project key for a public site), **Encrypt**, then redeploy. Don't use a `VITE_` variable here: those are built into the public JavaScript. Without it the site works with Wikidata portraits only.
 
 To try the function locally: `npm run build`, then `npx wrangler pages dev dist` with the key in a `.dev.vars` file (`FANART_KEY=...`).
 
