@@ -1,7 +1,8 @@
 // Positions artists once. x = time of first listen (fixed). y comes from a force
 // simulation that uses only high-confidence edges as springs, plus a gentle pull
 // toward each artist's genre lane. Weak edges never move anything, so positions
-// stay put while the threshold slider changes.
+// stay put while the threshold slider changes. A map shown before all its links are in is laid out
+// again once they are, starting from where its artists are.
 
 import * as d3 from 'd3';
 
@@ -31,7 +32,8 @@ export function layoutGraph(graph, L = LAYOUT) {
   for (const n of nodes) {
     n.r = L.PORTRAIT / 2;
     n.fx = x(n.first);
-    n.y = laneY.get(n.lane) + (Math.random() - 0.5) * 20;
+    n.fy = null;
+    n.y ??= laneY.get(n.lane) + (Math.random() - 0.5) * 20;
   }
 
   d3.forceSimulation(nodes)

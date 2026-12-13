@@ -61,14 +61,14 @@ export class LastFm {
  * Fetches info + similar lists for every selected artist.
  * Returns Map(artistName -> { key, listeners, tags, similar: Map(key -> match 0..1) }).
  */
-export async function enrichArtists(client, artists, onProgress = () => {}) {
+export async function enrichArtists(client, artists, { onSimilar = () => {} } = {}) {
   const out = new Map();
   let done = 0;
   for (const a of artists) {
     const info = await client.info(a.name);
     const sim = info ? await client.similar(info.name) : [];
     out.set(a.name, { key: norm(info?.name ?? a.name), listeners: info?.listeners ?? 0, tags: info?.tags ?? [], similar: new Map(sim) });
-    onProgress(++done, artists.length, a.name);
+    onSimilar(++done, artists.length);
   }
   return out;
 }

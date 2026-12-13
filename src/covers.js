@@ -16,12 +16,13 @@ function cacheSet(k, v) { try { localStorage.setItem(CACHE + k, JSON.stringify(v
 /**
  * Sets `cover` on each album not looked up yet (no `cover` field): an image URL, or null when
  * Spotify has none. Albums whose lookup failed stay without the field and are tried again later.
+ * Stops when onProgress returns false.
  */
 export async function fetchCovers(albums, onProgress = () => {}) {
   const todo = [...new Set(albums)].filter(al => al.cover === undefined && TRACK.test(al.uri ?? ''));
   let last = 0;
   for (const [i, al] of todo.entries()) {
-    onProgress(i + 1, todo.length);
+    if (onProgress(i + 1, todo.length) === false) return;
     const id = al.uri.match(TRACK)[1];
     let hit = cacheGet(id);
     if (!hit) {

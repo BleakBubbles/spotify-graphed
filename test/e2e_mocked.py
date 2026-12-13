@@ -18,9 +18,9 @@ calls={'mb':0,'lb':0,'pop':0,'wd':0,'fa':0}
 async def mb(route):
     calls['mb']+=1
     q=urllib.parse.parse_qs(urllib.parse.urlparse(route.request.url).query)['query'][0]
-    name=q.split('"')[1]
-    arts=[] if name not in MBID else [{'id':MBID[name],'name':name,'score':100,'tags':[{'name':t,'count':5-i} for i,t in enumerate(TAGS[name])]}]
-    await route.fulfill(json={'artists':arts}, headers={'Access-Control-Allow-Origin':'*'})
+    names=q.split('"')[1::2]  # one search can name several artists
+    arts=[{'id':MBID[n],'name':n,'score':100,'tags':[{'name':t,'count':5-i} for i,t in enumerate(TAGS[n])]} for n in names if n in MBID]
+    await route.fulfill(json={'count':len(arts),'artists':arts}, headers={'Access-Control-Allow-Origin':'*'})
 async def lb(route):
     calls['lb']+=1
     m=urllib.parse.parse_qs(urllib.parse.urlparse(route.request.url).query)['artist_mbids'][0]
@@ -72,7 +72,7 @@ async def main():
         await pg.screenshot(path=str(ROOT / 'test' / 'e2e.png'))
         await pg.keyboard.press('Escape'); await pg.click('#new-graph')  # the landing holds the build controls
         before=dict(calls); await pg.click('#build')
-        await pg.wait_for_timeout(1500)
+        await pg.wait_for_timeout(4000)
         print('extra calls on rebuild (cached):', {k:calls[k]-before[k] for k in calls})
         print('errors:', errs)
         await b.close()

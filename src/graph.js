@@ -48,7 +48,8 @@ export function similarity(ea, eb, P = PARAMS) {
 
 /**
  * artists: selected artist stats from parse.js
- * enrich:  Map(name -> { key, listeners, tags, image?, similar: Map(key -> 0..1) })
+ * enrich:  Map(name -> { key, listeners, tags, image?, similar: Map(key -> 0..1) }); similar is null while it's still
+ *          being looked up, and that artist gets its links later, from addLinks()
  */
 export function buildGraph(artists, enrich, P = PARAMS) {
   const nodes = artists
@@ -57,28 +58,6 @@ export function buildGraph(artists, enrich, P = PARAMS) {
       return { id: a.name, ...a, listeners: e.listeners, rarity: rarity(e.listeners, P), tags: e.tags, image: e.image ?? null, genre: e.tags[0] ?? 'untagged', e };
     })
     .sort((a, b) => a.first - b.first);
-
-  const edges = [];
-  for (let j = 0; j < nodes.length; j++) {
-    const B = nodes[j];
-    for (let i = 0; i < j; i++) {
-      const A = nodes[i];
-      if (A.first >= B.first) continue;
-      const sim = similarity(A.e, B.e, P);
-      if (sim.value < P.MIN_SIMILARITY) continue;
-      const before = countBefore(A.times, B.first);
-      if (!before) continue;
-      const gapDays = (B.first - A.times[before - 1]) / DAY;
-      const groundwork = 1 - Math.exp(-before / P.GROUNDWORK_SCALE);
-      const recency = Math.exp(-gapDays / P.RECENCY_DAYS);
-      const weight = sim.value ** 0.7 * Math.sqrt(groundwork) * Math.sqrt(recency);
-      edges.push({
-        source: A.id, target: B.id, weight,
-        similarity: sim.value, artistMatch: sim.artist, tagOverlap: sim.tags,
-        groundwork, recency, playsBefore: before, gapDays,
-      });
-    }
-  }
 
   // Genre lanes: the most common primary tags each get a lane; the rest share "other".
   // Artists with no tags keep their own "untagged" lane and don't use up one of the slots.
@@ -91,7 +70,42 @@ export function buildGraph(artists, enrich, P = PARAMS) {
   const lanes = [...new Set(nodes.map(n => n.lane))].filter(g => g !== 'other' && g !== 'untagged');
   for (const g of ['other', 'untagged']) if (nodes.some(n => n.lane === g)) lanes.push(g);
 
-  return { nodes, edges, lanes };
+  const graph = { nodes, edges: [], lanes };
+  addLinks(graph, P);
+  return graph;
+}
+
+/**
+ * Adds the links leading into every artist whose similar list has come in since last time; returns the new ones.
+ * Lists come in by first listen, so all earlier artists are in too: each link is added once, at its final weight,
+ * and whether it's redundant is final as well (that only depends on links into earlier artists).
+ */
+export function addLinks({ nodes, edges }, P = PARAMS) {
+  const added = [];
+  for (const [j, B] of nodes.entries()) {
+    if (B.linked) continue;
+    if (!B.e.similar) break;
+    B.linked = true;
+    for (let i = 0; i < j; i++) {
+      const A = nodes[i];
+      if (A.first >= B.first) continue;
+      const sim = similarity(A.e, B.e, P);
+      if (sim.value < P.MIN_SIMILARITY) continue;
+      const before = countBefore(A.times, B.first);
+      if (!before) continue;
+      const gapDays = (B.first - A.times[before - 1]) / DAY;
+      const groundwork = 1 - Math.exp(-before / P.GROUNDWORK_SCALE);
+      const recency = Math.exp(-gapDays / P.RECENCY_DAYS);
+      const weight = sim.value ** 0.7 * Math.sqrt(groundwork) * Math.sqrt(recency);
+      added.push({
+        source: A.id, target: B.id, weight,
+        similarity: sim.value, artistMatch: sim.artist, tagOverlap: sim.tags,
+        groundwork, recency, playsBefore: before, gapDays,
+      });
+    }
+  }
+  edges.push(...added);
+  return added;
 }
 
 // Transitive reduction by confidence: a link A→C is redundant when another path from A to C, made of links at

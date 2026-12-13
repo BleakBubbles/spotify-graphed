@@ -39,6 +39,30 @@ assert.match(route({ x: 0, y: 0 }, { x: 106, y: 130 }, 55, 10), /^M55,0.*L106,65
 assert.match(route({ x: 0, y: 130 }, { x: 106, y: 0 }, 55, 10), /^M55,130.*L106,99$/); // and up into b's label
 console.log('routing ok');
 
+// links coming in by first listen: the same links and weights as all at once, and which are redundant never changes
+{
+  const { addLinks, redundantLinks } = await import('../src/graph.js');
+  const { records, enrich } = demoData(), artists = selectArtists(buildArtists(parsePlays(records)));
+  const id = e => `${e.source}>${e.target}:${e.weight}`, hidden = es => [...redundantLinks(es.filter(e => e.weight >= 0.25))].map(id).sort();
+  const full = buildGraph(artists, enrich), part = buildGraph(artists, new Map([...enrich].map(([k, e]) => [k, { ...e, similar: null }])));
+  assert.equal(part.edges.length, 0); assert.deepEqual(part.lanes, full.lanes);
+  layoutGraph(part);
+  let before = [];
+  for (const n of part.nodes) {
+    n.e.similar = enrich.get(n.id).similar;
+    assert.ok(addLinks(part).every(e => e.target === n.id));
+    const now = hidden(part.edges); assert.ok(before.every(x => now.includes(x)), 'a redundant link stays redundant'); 
+    assert.ok(now.filter(x => !before.includes(x)).every(x => x.includes('>' + n.id + ':')), 'a link already drawn stays drawn'); before = now;
+  }
+  assert.deepEqual(part.edges.map(id), full.edges.map(id));
+  // settling: artists keep their x, and linked ones end up as close as in a map laid out with every link from the start
+  const xs = part.nodes.map(n => n.x), apart = g => { const y = new Map(g.nodes.map(n => [n.id, n.y])), es = g.edges.filter(e => e.weight >= 0.35); return es.reduce((s, e) => s + Math.abs(y.get(e.source) - y.get(e.target)), 0) / es.length; };
+  const was = part.nodes.map(n => n.y); layoutGraph(part); layoutGraph(full);
+  assert.deepEqual(part.nodes.map(n => n.x), xs);
+  assert.ok(apart(part) < apart(full) * 1.25, `settled ${apart(part)} vs ${apart(full)}`);
+  console.log('filling in ok: settled', apart(part).toFixed(0), 'vs', apart(full).toFixed(0), 'px apart; moved up to', Math.max(...part.nodes.map((n, i) => Math.abs(n.y - was[i]))).toFixed(0), 'px');
+}
+
 // genre lanes: top to bottom in order of discovery, then "other", then "untagged"
 {
   const { records, enrich } = demoData();

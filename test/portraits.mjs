@@ -1,7 +1,7 @@
 // Pictures, with fetch stubbed: portrait lookup (Wikidata + fanart.tv, direct and via proxy),
 // the Cloudflare proxy function, and album covers from Spotify oEmbed.
 import assert from 'node:assert/strict';
-import { MetaBrainz } from '../src/metabrainz.js';
+import { enrichArtists, MetaBrainz } from '../src/metabrainz.js';
 const A = 'a74b1b7f-0000-0000-0000-000000000001', B = '8f6bd1e4-0000-0000-0000-000000000002', C = '10adbe5e-0000-0000-0000-000000000003';
 let mode = 'ok', fanartCalls = 0;
 const J = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
@@ -99,6 +99,34 @@ const { fetchCovers } = await import('../src/covers.js');
   console.log('missing listener counts ok');
 }
 
+// --- the whole lookup: stages run side by side, results land on the right artist, and an error stops the build cleanly
+{
+  const realFetch = globalThis.fetch, names = Array.from({ length: 12 }, (_, i) => 'Band ' + i), ids = names.map((_, i) => `00000000-0000-0000-0000-${String(i).padStart(12, '0')}`);
+  let matched = 0, early = 0, offline = false;
+  globalThis.fetch = async (url, init) => {
+    url = decodeURIComponent(url);
+    if (url.includes('musicbrainz.org')) {
+      matched += url.includes('limit=100');
+      return J({ artists: names.map((name, i) => ({ id: ids[i], name, score: 100, tags: [] })).filter(a => a.name !== 'Band 3' && url.includes(`"${a.name}"`)) });
+    }
+    if (url.includes('similar-artists')) {
+      if (offline) throw new TypeError('offline');
+      if (matched < 2) early++;
+      return J([{ artist_mbid: 'like-' + url.match(/artist_mbids=([^&]+)/)[1], score: 9 }]);
+    }
+    if (url.includes('popularity')) return J(JSON.parse(init.body).artist_mbids.map(m => ({ artist_mbid: m, total_user_count: 100 + ids.indexOf(m) })));
+    return J({ results: { bindings: [{ mbid: { value: ids[5] }, image: { value: 'http://commons.wikimedia.org/wiki/Special:FilePath/x.jpg' } }] } });
+  };
+  const client = () => { const c = new MetaBrainz(); c.mb.gap = 20; c.lb.gap = 0; return c; };
+  const out = await enrichArtists(client(), names.map(name => ({ name })));
+  assert.deepEqual([...out.keys()], names); assert.equal(out.unmatched, 1); assert.equal(out.get('Band 3').key, null);
+  assert.equal(out.get('Band 11').listeners, 111); assert.ok(out.get('Band 11').similar.has('like-' + ids[11]));
+  assert.ok(out.get('Band 5').image); assert.ok(early > 0, 'similar artists start before every name is matched');
+  offline = true; await assert.rejects(enrichArtists(client(), names.map(name => ({ name }))), /couldn't reach/);
+  globalThis.fetch = realFetch;
+  console.log('whole lookup ok');
+}
+
 // --- a failed MusicBrainz search is retried next build, not cached as "not found"
 {
   const store = new Map(), realFetch = globalThis.fetch;
@@ -119,6 +147,27 @@ const { fetchCovers } = await import('../src/covers.js');
   globalThis.fetch = async url => J({ artists: decodeURIComponent(url).includes('alias:')
     ? [{ id: B, name: '파란노을', score: 100, tags: [], aliases: [{ name: 'Parannoul' }] }] : [] });
   assert.equal((await c.lookup('Parannoul')).mbid, B);
+  // several artists in one search: sure matches are kept, the rest are left for lookup()
+  store.clear(); let calls = 0, reply;
+  globalThis.fetch = async () => { calls++; return reply(); };
+  const art = (id, name, n = 0) => ({ id, name, score: 50, tags: tags(n) });
+  reply = () => J({ count: 3, artists: [art(B, 'The Burial', 9), art(C, 'Burial', 2), art(A, 'Some Band')] });
+  let d = new MetaBrainz(); d.mb.gap = 0;
+  await d.lookupBatch(['Burial', 'Some Band', 'Parannoul']); assert.equal(calls, 1);
+  assert.equal((await d.lookup('Burial')).mbid, C); assert.equal((await d.lookup('Some Band')).mbid, A); assert.equal(calls, 1, 'no more requests');
+  assert.equal(store.size, 2, 'an artist the batch missed is not cached as missing');
+  await d.lookupBatch(['Burial', 'Some Band', 'Parannoul']); assert.equal(calls, 1, 'nothing to batch for one artist');
+  // results cut off at 100: an artist with few of them may have lost the right one, so it isn't trusted
+  store.clear(); d = new MetaBrainz(); d.mb.gap = 0;
+  reply = () => J({ count: 900, artists: [art(A, 'Low', 3), ...Array.from({ length: 4 }, (_, i) => art('x' + i, 'Low ' + i)), art(B, 'Queen')] });
+  await d.lookupBatch(['Low', 'Queen']); assert.equal(store.size, 1); assert.equal((await d.lookup('Low')).mbid, A);
+  // ...and what was crowded out is searched again, without the name that crowded it
+  store.clear(); d = new MetaBrainz(); d.mb.gap = 0; calls = 0;
+  const crowd = reply; reply = () => calls === 1 ? crowd() : J({ count: 2, artists: [art(B, 'Queen'), art(C, 'Burial')] });
+  await d.lookupBatch(['Low', 'Queen', 'Burial']); assert.equal(calls, 2); assert.equal((await d.lookup('Queen')).mbid, B); assert.equal(calls, 2);
+  // a failed batch isn't counted or cached: lookup() still tries each artist
+  store.clear(); d = new MetaBrainz(); d.mb.gap = 0; reply = () => new Response('busy', { status: 500 });
+  await d.lookupBatch(['Low', 'Queen']); assert.equal(d.failed, 0); assert.equal(store.size, 0);
   globalThis.fetch = realFetch; delete globalThis.localStorage;
-  console.log('lookup failures and aliases ok');
+  console.log('lookup failures, aliases and batches ok');
 }

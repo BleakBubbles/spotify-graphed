@@ -1,6 +1,6 @@
 import { parsePlays, buildArtists, selectArtists, HISTORY } from './parse.js';
 import { MetaBrainz, enrichArtists, secondsPerArtist } from './metabrainz.js';
-import { buildGraph } from './graph.js';
+import { addLinks, buildGraph } from './graph.js';
 import { layoutGraph } from './layout.js';
 import { renderGraph, stackAlbums, esc } from './render.js';
 import { demoData, addDemoCovers } from './demo.js';
@@ -19,6 +19,7 @@ const els = {
 
 let records = [];
 let view = null;
+let current = null; // the build under way: { client }. Another map taking over stops it
 
 
 const status = (msg, kind = '') => {
@@ -73,8 +74,10 @@ addEventListener('dragenter', e => {
 els.empty.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
 els.empty.addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; els.empty.classList.remove('dragging'); if (hasFiles(e)) readFiles(e.dataTransfer.files); });
 
-// mode: { demo } for the demo, { shared } for someone's share link
+// mode: { demo } for the demo, { shared } for someone's share link, { live } for a map whose links are still coming in.
+// Returns a function that puts the number of links shown in the options card
 function show(graph, label, note = '', mode = {}) {
+  if (!mode.live) { current?.client.stop(); current = null; }
   const layout = layoutGraph(graph);
   if (!mode.shared && location.hash) history.replaceState(null, '', location.pathname + location.search); // a map of your own: the share link is done with
   view?.destroy();
@@ -87,6 +90,7 @@ function show(graph, label, note = '', mode = {}) {
   els.source.textContent = label;
   view = renderGraph(els.svg, els.tip, graph, layout);
   els.playJourney.hidden = false;
+  unlockJourney(!mode.live);
   els.playJourney.onclick = () => openJourney(graph, +els.slider.value, view, mode.shared
     ? { shared: true, by: graph.by, make: () => setLanding(true) }
     : { share: by => packShare(graph, +els.slider.value, by) });
@@ -99,7 +103,14 @@ function show(graph, label, note = '', mode = {}) {
   els.showUnlinked.onchange = () => view.setHideUnlinked(!els.showUnlinked.checked);
   view.setShowFrames(els.showFrames.checked);
   els.showFrames.onchange = () => view.setShowFrames(els.showFrames.checked);
-  status(`${label}: ${graph.nodes.length} artists, ${graph.edges.length} candidate links${note}`, 'ok');
+  if (!mode.live) done(graph, label, note);
+  return count;
+}
+const done = (graph, label, note) => status(`${label}: ${graph.nodes.length} artists, ${graph.edges.length} candidate links${note}`, 'ok');
+// the Journey (and the share link at its end) needs every link
+function unlockJourney(on) {
+  const label = on ? 'Play your journey' : 'Your journey can play once all the links are in';
+  els.playJourney.disabled = !on; els.playJourney.setAttribute('aria-label', label); els.playJourney.dataset.tip = label;
 }
 
 // the slider's value and its fill (--p, for the CSS)
@@ -125,26 +136,74 @@ els.closeLanding.addEventListener('click', () => setLanding(false));
 els.empty.addEventListener('click', ev => { if (ev.target === els.empty && view) setLanding(false); }); // the dialog's backdrop
 addEventListener('keydown', ev => { if (ev.key === 'Escape' && !els.empty.hidden && view && !document.getElementById('journey')) setLanding(false); });
 
+// The map shows as soon as names, genres and listener counts are in. Its links then fill in by first listen, about one
+// artist a second, with covers alongside; when the last is in, the artists settle into their final places, once
 els.build.addEventListener('click', async () => {
   els.build.disabled = true;
+  const label = 'Your Spotify history';
+  let build, graph, count, timer;
+  const on = () => build === current; // false once another map has taken over
+  const fill = () => { if (on()) { const added = addLinks(graph); if (added.length) count(view.linksAdded(added)); view.paint(); } };
+  const settle = async () => {
+    clearInterval(timer); fill();
+    await view.settle(() => layoutGraph(graph));
+    if (on()) unlockJourney(true);
+  };
   try {
     const plays = parsePlays(records);
     if (!plays.length) throw new Error('No music plays of 30 s or longer found in those files');
     const artists = selectArtists(buildArtists(plays), { topN: +els.topN.value });
     // fanart.tv portraits: a key from .env.local in dev, else the Cloudflare proxy in production builds
     const client = new MetaBrainz({ fanartKey: import.meta.env.VITE_FANART_KEY, fanartProxy: import.meta.env.PROD ? '/api/fanart/' : '' });
-    const enrich = await enrichArtists(client, artists, (i, n, name) => {
-      const left = Math.ceil(((n - i) * secondsPerArtist) / 60);
-      status(`Looking up artists ${i}/${n} — ${name}${n - i ? ` (up to ~${left} min left; cached after the first run)` : ''}`);
+    current?.client.stop();
+    build = current = { client };
+    status(`Looking up ${artists.length} artists…`);
+    // covers come from another service, so they load meanwhile: every artist's top card first. Their progress shows
+    // only if they finish last
+    let looking = true;
+    const byTime = [...artists].sort((a, b) => a.first - b.first);
+    const covers = fetchCovers([...byTime.map(a => stackAlbums(a)[0]), ...byTime.flatMap(stackAlbums)].filter(Boolean), (i, n) => {
+      if (on() && !looking) status(`Fetching album covers ${i}/${n}`, 'busy');
+      return on();
     });
-    await fetchCovers(artists.flatMap(stackAlbums).filter(Boolean), (i, n) => status(`Fetching album covers ${i}/${n} (cached after the first run)`));
+    const enrich = await enrichArtists(client, artists, {
+      onMatch: (i, n) => { if (on() && !graph) status(`Looking up artists ${i}/${n}`); },
+      onReady: early => {
+        if (!on()) return;
+        graph = Object.assign(buildGraph(artists, early), { live: true });
+        count = show(graph, label, '', { live: true });
+        timer = setInterval(fill, 1000);
+      },
+      onSimilar: (i, n) => {
+        const left = Math.ceil((n - i) * secondsPerArtist / 60);
+        if (on() && graph) status(`Adding links ${i}/${n}${n - i ? ` · up to ${left} min left` : ''}`, 'busy');
+      },
+    });
+    if (!on()) return;
+    looking = false;
     const note = (enrich.unmatched ? ` · ${enrich.unmatched} not found on MusicBrainz` : '')
       + (enrich.failed ? ` · ${enrich.failed} couldn't be looked up (MusicBrainz busy?), try again later` : '')
       + (enrich.uncounted ? ` · no listener counts for ${enrich.uncounted} (ListenBrainz busy?), so no rarity frames for them; try again later` : '');
-    show(buildGraph(artists, enrich), 'Your Spotify history', note);
+    if (!graph) { // everything was cached: straight to the finished map
+      await covers;
+      if (on()) show(buildGraph(artists, enrich), label, note);
+      return;
+    }
+    await settle();
+    timer = setInterval(fill, 1000);
+    await covers;
+    if (!on()) return;
+    for (const n of graph.nodes) n.image = n.e.image;
+    graph.live = false; fill();
+    done(graph, label, note);
   } catch (err) {
-    status(err.message || String(err), 'error');
-  } finally { updateBuildState(); }
+    if (build && !on()) return;
+    if (graph) { // the connection went partway: keep the map, with the links that made it
+      graph.live = false;
+      await settle();
+      if (on()) status(`${err.message}. Some links are missing: build your map again to add them`, 'error');
+    } else status(err.message || String(err), 'error');
+  } finally { clearInterval(timer); if (on()) current = null; updateBuildState(); }
 });
 
 els.demo.addEventListener('click', () => {

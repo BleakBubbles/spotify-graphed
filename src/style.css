@@ -86,7 +86,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .grp .ib:hover:not(:disabled){background:#2a2a2a;transform:none}
 /* the status line: on the landing while it's open, else a toast above the time axis that fades (errors stay) */
 #toast-slot #status{position:absolute;bottom:60px;left:50%;transform:translateX(-50%);font-size:13px;max-width:60%;text-align:center;background:var(--card);border-radius:500px;padding:6px 14px;box-shadow:0 8px 24px #000a}
-#toast-slot #status:not([data-kind=error]){animation:toast 5s both}
+#toast-slot #status:not([data-kind=error],[data-kind=busy]){animation:toast 5s both}
 #toast-slot #status:empty{display:none}
 @keyframes toast{0%{opacity:0}6%,80%{opacity:1}100%{opacity:0;visibility:hidden}}
 @media (max-width:700px){.guest .brand{padding:0 7px}.guest .brand :is(b,#source){display:none}} /* just the logo, to fit "Make your own" */
@@ -104,6 +104,9 @@ main{position:relative;overflow:hidden}
 .lane-labels text{fill:var(--muted);font-size:13px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;dominant-baseline:middle;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 .axis text{fill:var(--muted);font:700 12px "DM Sans",sans-serif}.axis path,.axis line{stroke:var(--line)}
 .edge{transition:opacity .15s}
+.edge.new{animation:edge-in .6s ease-out} /* a link that just came in, while the map fills in */
+@keyframes edge-in{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.edge.new{animation:none}}
 .edge .line{pointer-events:none}
 .edge .hit{stroke:transparent;stroke-width:10px;cursor:pointer}
 .edge .line{transition:stroke .12s}

@@ -432,16 +432,23 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
       const card = d3.select(this).append('g').attr('class', 'back').style('--k', k);
       if (k < backs.length) castShadow(card);
       card.append('path').attr('class', 'disc').attr('d', shape);
-      if (backs[k - 1].album?.cover) addImage(card, backs[k - 1].album.cover);
+      card.datum({ album: backs[k - 1].album });
     }
   });
   const topSel = stackSel.append('g').attr('class', 'top');
   topSel.filter(n => backsOf.get(n).length).call(castShadow);
   topSel.append('path').attr('class', 'disc').attr('d', shape);
   topSel.append('text').attr('class', 'initials').attr('dy', '0.35em').text(n => initials(n.name));
-  topSel.filter(n => picture(n)).each(function (n) { addImage(d3.select(this), picture(n)); });
   topSel.filter(n => STYLE.FRAMES[n.rarity]).each(function (n) { addFrame(d3.select(this), n.rarity); });
   topSel.append('path').attr('class', 'ring').attr('d', shape);
+  // pictures go in as they arrive: while a map is still filling in (graph.live), covers come one by one, and an
+  // artist photo waits until it's known there's no cover
+  const put = (el, href, before) => { if (href && el.href !== href) { el.href = href; d3.select(el).select('image:not(.glow)').remove(); addImage(d3.select(el), href, R, before); } };
+  function paint() {
+    nodeSel.selectAll('.back').each(function (b) { put(this, b.album?.cover); });
+    topSel.each(function (n) { if (!graph.live || !wayInAlbum(n) || wayInAlbum(n).cover !== undefined) put(this, picture(n), '.frame,.ring'); });
+  }
+  paint();
   nodeSel.append('text').attr('class', 'name').attr('y', R + 24).text(n => n.name);
 
   const neighbours = id => new Set([id, ...drawn.filter(e => e.source === id || e.target === id)
@@ -661,6 +668,34 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   styleNodes();
   home();
   return {
+    paint,
+    /** Draws links just added to graph.edges (addLinks in graph.js), fading them in; returns how many links show. */
+    linksAdded(es) {
+      for (const e of es) { e.s = byId.get(e.source); e.t = byId.get(e.target); e.d = route(e.s, e.t, R, STYLE.ARROW, peek, port); }
+      const c = drawEdges(), fresh = new Set(es);
+      edgeSel.filter(e => fresh.has(e)).classed('new', true);
+      styleNodes();
+      return c;
+    },
+    /** Glides artists, with everything attached to them, up or down to where relayout() puts them. */
+    settle(relayout) {
+      const from = new Map(nodes.map(n => [n, n.y]));
+      relayout();
+      const to = new Map(nodes.map(n => [n, n.y])), y0 = card?.[1], held = card;
+      const at = (n, t) => from.get(n) + (to.get(n) - from.get(n)) * t;
+      const ends = open ? [open.n] : picked ? [picked.s, picked.t] : []; // the open card belongs to these
+      const movers = nodeSel.filter(n => Math.abs(from.get(n) - to.get(n)) > 1);
+      if (movers.empty()) return Promise.resolve();
+      const step = t => {
+        for (const n of nodes) n.y = at(n, t);
+        movers.attr('transform', n => `translate(${n.x},${n.y})`);
+        gSongs.selectAll('g.flyout').attr('transform', d => `translate(${d.n.x},${d.n.y})`);
+        if (held && card === held) card[1] = y0 + d3.mean(ends, n => n.y - from.get(n));
+        reroute(); gEdges.selectAll('.edge path').attr('d', e => e.d);
+        redraw();
+      };
+      return svg.transition('settle').duration(DUR && 900).ease(d3.easeCubicInOut).tween('y', () => step).end().catch(() => {});
+    },
     setThreshold(t) { threshold = t; const c = drawEdges(); styleNodes(); return c; },
     setHideUnlinked(on) { hideUnlinked = on; styleNodes(); },
     setHideRedundant(on) { hideRedundant = on; const c = drawEdges(); styleNodes(); return c; },
@@ -680,6 +715,6 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     svg: svgEl,
     deselect: () => closeAll(),
     edgeCount: count,
-    destroy() { ro.disconnect(); window.removeEventListener('keydown', onKey); panel.remove(); key.remove(); },
+    destroy() { svg.interrupt('settle'); ro.disconnect(); window.removeEventListener('keydown', onKey); panel.remove(); key.remove(); },
   };
 }

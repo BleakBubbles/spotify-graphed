@@ -65,5 +65,6 @@ The similar-artist score is ListenBrainz's session-based score, scaled so each a
 - ListenBrainz's similarity data is still partial and likely thinnest for niche artists. If coverage of your history is poor, Last.fm (paid) is the fallback.
 - A better "gateway song". For now it's the first song played for at least 30 s.
 - A separate style for cross-genre bridges. The similarity parts are already stored on each link (`artistMatch`, `tagOverlap`).
+- On a first build the map shows once names, genres and listener counts are in. Links then fill in by first listen, about one artist a second, and artists settle into their final places once at the end.
 - Spotify names are matched to MusicBrainz by search (score ≥ 90, exact normalized name preferred). Unmatched artists still appear, but get no tags or links. The status line says how many.
 - Not yet run on a real Spotify export. It was tested with the demo, with mocked responses, and against the live MusicBrainz and ListenBrainz APIs with a made-up history of 28 real artists.
