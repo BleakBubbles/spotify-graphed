@@ -103,7 +103,7 @@ main{position:relative;overflow:hidden}
 .gridline{fill:none;stroke:#ffffff1a}
 .lane-labels text{fill:var(--muted);font-size:13px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;dominant-baseline:middle;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 .axis text{fill:var(--muted);font:700 12px "DM Sans",sans-serif}.axis path,.axis line{stroke:var(--line)}
-.edge{transition:opacity .15s}
+/* links dim at once, with no fade: fading them all dropped a third of Firefox's frames as an artist opened */
 .edge.new{animation:edge-in .6s ease-out} /* a link that just came in, while the map fills in */
 @keyframes edge-in{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.edge.new{animation:none}}
@@ -154,7 +154,6 @@ main{position:relative;overflow:hidden}
 @media (prefers-reduced-motion:reduce){.frame .glint{animation:none}}
 /* song rows */
 .tile{cursor:help}
-.tile .card{filter:drop-shadow(0 8px 12px rgba(0,0,0,.55))}
 .tile .disc{fill:#282828}
 .tile .initials{fill:var(--muted);font-size:40px;font-weight:900;text-anchor:middle;pointer-events:none}
 .tile .ring{fill:none;stroke:#ffffff33;stroke-width:2px}
@@ -165,7 +164,6 @@ main{position:relative;overflow:hidden}
 .focused .muted{pointer-events:none}
 /* the copy of the open artist's top card and name, drawn over its songs */
 .node.copy{pointer-events:none}
-.node.copy .top{filter:drop-shadow(0 16px 20px rgba(0,0,0,.65))}
 .node.copy .ring{stroke:var(--ink);stroke-width:3px}
 .focused .lane-labels{opacity:.15}
 .lane-labels text{transition:fill .4s}

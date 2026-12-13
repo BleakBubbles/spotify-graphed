@@ -425,6 +425,10 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   nodeSel.append('image').attr('class', 'shadow').attr('href', drop.href).attr('preserveAspectRatio', 'none')
     .attr('x', -R - drop.pad).attr('y', n => -R - peek(n) - drop.pad + 8)
     .attr('width', P + 2 * drop.pad).attr('height', n => P + peek(n) + 2 * drop.pad);
+  // an opened artist's cards get theirs the same way (a live blur is redone every frame they fly: Firefox dropped half its frames)
+  const liftedDrop = softSquare(P, 20, 'rgba(0,0,0,.65)');
+  const addShadow = (sel, s, y) => sel.insert('image', ':first-child').attr('href', s.href)
+    .attr('x', -R - s.pad).attr('y', -R - s.pad + y).attr('width', P + 2 * s.pad).attr('height', P + 2 * s.pad);
   const stackSel = nodeSel.append('g').attr('class', 'stack');
   stackSel.each(function (n) {
     const backs = backsOf.get(n);
@@ -553,7 +557,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
           const el = nodeSel.filter(x => x === d.n);
           d3.select(this).append('g').attr('class', 'cards');
           const copy = d3.select(this).append('g').attr('class', 'node copy'); // .node, for the same styles
-          copy.append(() => el.select('.top').node().cloneNode(true)).attr('transform', 'translate(0,-5)');
+          copy.append(() => el.select('.top').node().cloneNode(true)).attr('transform', 'translate(0,-5)').call(addShadow, liftedDrop, 16);
           copy.append(() => el.select('.name').node().cloneNode(true));
         }),
       update => update.interrupt(), // reopened while closing
@@ -569,7 +573,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
       const cards = d3.select(this).select('.cards');
       const tiles = cards.selectAll('g.tile').data(d.tiles, x => x.s.name).join(enter => {
         const g = enter.append('g').attr('class', 'tile').attr('transform', (x, i) => from(d, i)).style('pointer-events', 'none');
-        const card = g.append('g').attr('class', 'card');
+        const card = g.append('g').attr('class', 'card').call(addShadow, drop, 8);
         card.append('path').attr('class', 'disc').attr('d', shape);
         card.append('text').attr('class', 'initials').attr('dy', '0.35em').text(x => initials(x.s.name));
         card.filter(x => x.album?.cover).each(function (x) { addImage(d3.select(this), x.album.cover); });
