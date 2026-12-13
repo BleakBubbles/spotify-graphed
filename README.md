@@ -82,4 +82,4 @@ The similar-artist score is ListenBrainz's session-based score, scaled so each a
 - A better "gateway song". For now it's the first song played for at least 30 s.
 - A separate style for cross-genre bridges. The similarity parts are already stored on each link (`artistMatch`, `tagOverlap`).
 - Spotify names are matched to MusicBrainz by search (score ≥ 90, exact normalized name preferred). Unmatched artists still appear, but get no tags or links. The status line says how many.
-- Not yet run against the live MusicBrainz and ListenBrainz APIs. It was tested with mocked responses in the documented formats, and with the demo.
+- Not yet run on a real Spotify export. It was tested with the demo, with mocked responses, and against the live MusicBrainz and ListenBrainz APIs with a made-up history of 28 real artists.

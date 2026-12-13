@@ -24,13 +24,14 @@ The name, **Spotify Graphed**, is a play on Spotify Wrapped, and the visual desi
 
 The owner (Max) designed this. Design decisions below are settled unless he reopens them.
 
-## Status (as of 2026-12-08)
+## Status (as of 2026-12-12)
 
 Working prototype. Vanilla JS ES modules built with Vite; D3 v7 comes from npm.
 
 - ✅ Demo mode (synthetic listener, fictional artists) works end to end.
 - ✅ Real-data flow tested against **mocked** MusicBrainz/ListenBrainz responses (`test/e2e_mocked.py`).
-- ⚠️ **Never run against the live MusicBrainz or ListenBrainz APIs, or against a real Spotify export.** Do that first (see Next steps).
+- ✅ **Smoke-tested against the live APIs (2026-12-10)** with a made-up history of 28 real artists, Radiohead (~461k listeners) down to Huerco S. (~2.5k): no CORS blocking; 28 of 28 matched correctly (after the alias fallback was added); every artist had 95–100 similar artists, niche ones included; 142 candidate links, 50 at 0.25, with Hum, Parannoul and Sons of Kemet left without one at 0.25; 22 portraits from Wikidata alone; 16 common, 6 uncommon, 6 rare, none epic or legendary.
+- ⚠️ **Never run against a real Spotify export** (requested 2026-12-09). Real album covers through the whole flow are untested too: the smoke test had no real track IDs.
 
 ## Why the data comes from where it does
 
@@ -144,8 +145,9 @@ weight     = similarity^0.7 × √groundwork × √recency          (0..1)
 
 ## Known risks / unknowns
 
-- **Live APIs not tested yet.** The browser might block calls to MusicBrainz or ListenBrainz (CORS): if so, `getJson` shows "couldn't reach <host>", and the fix is a tiny proxy. ListenBrainz Labs could also change shape without notice.
-- **ListenBrainz similarity coverage of niche artists.** This is exactly the part of the graph that matters most. If it's poor, Last.fm with a paid Pro account is the fallback (`src/lastfm.js`). Its Pro key would belong to Max, so a public app would need a small server to hold it.
+- **MusicBrainz search is often busy (503).** Each busy lookup retries for about 15 s before giving up, so a 150-artist first build could crawl on a bad day.
+- ListenBrainz Labs could change shape without notice.
+- **ListenBrainz similarity coverage of niche artists.** This is exactly the part of the graph that matters most. It looked good down to ~2.5k listeners in the smoke test; more obscure artists are unchecked. If it's poor, Last.fm with a paid Pro account is the fallback (`src/lastfm.js`). Its Pro key would belong to Max, so a public app would need a small server to hold it.
 - Name matching is search-based, so artists with common or ambiguous names may match the wrong MBID.
 - The weight settings are first guesses tuned on synthetic data only.
 
@@ -153,7 +155,7 @@ weight     = similarity^0.7 × √groundwork × √recency          (0..1)
 
 Max's product and feature ideas (hideable unlinked artists, shareable journeys, mobile, …) are in `BACKLOG.md`.
 
-1. **Run against a real export and the live APIs.** Check: browser blocking, the share of artists matched, the share with at least one link, and how many niche artists end up with no links at all.
+1. **Run against a real export.** Check: album covers, the share of artists matched, the share with at least one link, and how many niche artists end up with no links at all.
 2. Tune `PARAMS` and `LAYOUT` on real data (groundwork scale, recency window, layout threshold).
 3. Song-level similarity in the weight (sources: ListenBrainz recording similarity, or MusicBrainz recording tags).
 4. A visual style for cross-genre bridge links (low `artistMatch` or `tagOverlap`, high groundwork).
