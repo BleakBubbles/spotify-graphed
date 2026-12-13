@@ -643,14 +643,16 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     const first = nodes.reduce((a, b) => (b.first < a.first ? b : a));
     svg.call(zoom.transform, d3.zoomIdentity.translate(W / across() - k * first.x, H / 2 - k * first.y).scale(k));
   };
-  // whole graph on screen
-  const fitTransform = () => {
+  // whole graph on screen, in whichever of the free areas ([left, top, right, bottom], clear of the controls) shows it
+  // largest; over the whole screen if they're all too cramped
+  const fitTransform = (areas = []) => {
     const [x0, x1] = d3.extent(nodes, n => n.x), [y0, y1] = d3.extent(nodes, n => n.y);
-    const W = svgEl.clientWidth, H = svgEl.clientHeight - 40, w = x1 - x0 + 2 * P, h = y1 - y0 + 2 * P;
-    const k = Math.min(W / w, H / h);
-    return d3.zoomIdentity.translate(W / 2 - k * (x0 + x1) / 2, H / 2 - k * (y0 + y1) / 2).scale(k);
+    const w = x1 - x0 + 2 * P, h = y1 - y0 + 2 * P, scale = ([l, t, r, b]) => Math.min((r - l) / w, (b - t) / h);
+    const whole = [0, 0, svgEl.clientWidth, svgEl.clientHeight - 40];
+    const best = d3.greatest(areas, scale) ?? whole, at = scale(best) >= 0.6 * scale(whole) ? best : whole, k = scale(at);
+    return d3.zoomIdentity.translate((at[0] + at[2]) / 2 - k * (x0 + x1) / 2, (at[1] + at[3]) / 2 - k * (y0 + y1) / 2).scale(k);
   };
-  const fit = () => svg.call(zoom.transform, fitTransform());
+  const fit = areas => svg.call(zoom.transform, fitTransform(areas));
   const glide = (t, ms) => svg.transition().duration(ms).ease(d3.easeCubicInOut).call(zoom.transform, t).end().catch(() => {});
   const ro = new ResizeObserver(() => redraw());
   ro.observe(svgEl);
@@ -670,7 +672,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     home,
     zoomBy: f => svg.transition().duration(250).call(zoom.scaleBy, f), // the map's + and − buttons, about the screen centre
     // for the journey (journey.js): its own camera, the graph's elements, and closing what's selected
-    fitAnimated: ms => glide(fitTransform(), ms),
+    fitAnimated: (ms, areas) => glide(fitTransform(areas), ms),
     // put world point (cx, cy) at screen point (sx, sy) at scale k, over ms
     camera: (cx, cy, k, ms, sx, sy) => glide(d3.zoomIdentity.translate(sx - k * cx, sy - k * cy).scale(k), ms),
     // the current transform, the screen size, the portrait size and the default view's scale

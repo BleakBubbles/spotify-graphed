@@ -50,6 +50,7 @@ export class MetaBrainz {
    */
   constructor({ fanartKey = '', fanartProxy = '' } = {}) {
     this.failed = 0; // lookups that got no answer (busy or offline): not cached, retried next build
+    this.uncounted = 0; // artists whose listener counts got no usable answer (busy, offline or a bot check page)
     this.mb = new Throttle(MB_GAP_MS); this.lb = new Throttle(LB_GAP_MS); this.fa = new Throttle(FANART_GAP_MS);
     this.fanartKey = fanartKey; this.fanartProxy = fanartProxy;
   }
@@ -107,8 +108,9 @@ export class MetaBrainz {
       const body = await getJson(LB_POPULARITY, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ artist_mbids: chunk }),
-      });
-      for (const r of Array.isArray(body) ? body : []) out.set(r.artist_mbid, r.total_user_count ?? 0);
+      }).catch(() => null);
+      if (!Array.isArray(body)) { this.uncounted += chunk.length; continue; }
+      for (const r of body) out.set(r.artist_mbid, r.total_user_count ?? 0);
     }
     return out;
   }
@@ -181,9 +183,9 @@ export async function enrichArtists(client, artists, onProgress = () => {}) {
     onProgress(++done, artists.length, a.name);
   }
   const mbids = [...out.values()].map(e => e.key).filter(Boolean);
-  const pop = await client.popularity(mbids).catch(() => new Map());
+  const pop = await client.popularity(mbids);
   const imgs = await client.portraits(mbids).catch(() => new Map());
   for (const e of out.values()) { e.listeners = pop.get(e.key) ?? 0; e.image = imgs.get(e.key) ?? null; }
-  out.unmatched = unmatched - client.failed; out.failed = client.failed;
+  out.unmatched = unmatched - client.failed; out.failed = client.failed; out.uncounted = client.uncounted;
   return out;
 }

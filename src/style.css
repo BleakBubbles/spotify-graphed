@@ -326,6 +326,7 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
   transform:translate(-50%,-50%) rotate(var(--a)) translateX(30px)}
 /* the ending's summary, beside the whole lit map */
 .jfin{position:absolute;left:24px;top:24px;max-width:min(560px,calc(100vw - 48px));box-sizing:border-box;background:#121212ee;border:1px solid #ffffff1a;border-radius:16px;padding:22px;animation:jup .6s both}
+.jfin.wait{visibility:hidden;animation:none} /* laid out, shown once the map has zoomed out */
 .jsum{display:flex;flex-direction:column;gap:18px}
 .jsum h2{font-size:clamp(32px,5vw,52px);margin:0;line-height:1.05}
 .jrow{display:flex;gap:16px;align-items:center}

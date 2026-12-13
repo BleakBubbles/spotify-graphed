@@ -213,9 +213,12 @@ export function openJourney(graph, threshold, view, opts = {}) {
   const finale = async my => {
     setAll(steps.length); S.sources(null); S.lanes(null); cap.hidden = true; pins.innerHTML = '';
     time.textContent = fmtRange([J.steps[0], J.steps.at(-1)]);
-    await view.fitAnimated(2200);
+    // the summary is laid out first, so the map can fit beside it (or below), clear of the close button and the time
+    const fin = root.appendChild(Object.assign(document.createElement('div'), { className: 'jfin wait', innerHTML: summary(J, opts.shared) }));
+    const right = fin.offsetLeft + fin.offsetWidth, under = fin.offsetTop + fin.offsetHeight, low = time.offsetTop;
+    await view.fitAnimated(2200, [[right, 0, innerWidth - 64, low], [0, under, innerWidth, low]]);
     if (my !== token) return;
-    const fin = root.appendChild(Object.assign(document.createElement('div'), { className: 'jfin', innerHTML: summary(J, opts.shared) }));
+    fin.classList.remove('wait');
     const done = fin.querySelector('.jdone'); done.onclick = closeJourney; done.focus();
     const make = fin.querySelector('.jmake'); if (make) make.onclick = () => { closeJourney(); opts.make(); };
     const share = fin.querySelector('.jshare');

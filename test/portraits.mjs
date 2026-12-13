@@ -84,6 +84,21 @@ const { fetchCovers } = await import('../src/covers.js');
   console.log('covers ok');
 }
 
+// --- listener counts that don't come back (ListenBrainz's bot check page, offline) are counted, and the other batches still land
+{
+  const realFetch = globalThis.fetch, ids = Array.from({ length: 120 }, (_, i) => 'm' + i), c = new MetaBrainz(); c.lb.gap = 0;
+  let call = 0;
+  globalThis.fetch = async (_, init) => {
+    if (++call === 1) return new Response('<!DOCTYPE html>Verifying your browser', { status: 200 });
+    if (call === 2) throw new TypeError('offline');
+    return J(JSON.parse(init.body).artist_mbids.map(m => ({ artist_mbid: m, total_user_count: 7 })));
+  };
+  const pop = await c.popularity(ids);
+  assert.equal(pop.size, 20); assert.equal(c.uncounted, 100);
+  globalThis.fetch = realFetch;
+  console.log('missing listener counts ok');
+}
+
 // --- a failed MusicBrainz search is retried next build, not cached as "not found"
 {
   const store = new Map(), realFetch = globalThis.fetch;

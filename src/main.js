@@ -139,7 +139,8 @@ els.build.addEventListener('click', async () => {
     });
     await fetchCovers(artists.flatMap(stackAlbums).filter(Boolean), (i, n) => status(`Fetching album covers ${i}/${n} (cached after the first run)`));
     const note = (enrich.unmatched ? ` · ${enrich.unmatched} not found on MusicBrainz` : '')
-      + (enrich.failed ? ` · ${enrich.failed} couldn't be looked up (MusicBrainz busy?), try again later` : '');
+      + (enrich.failed ? ` · ${enrich.failed} couldn't be looked up (MusicBrainz busy?), try again later` : '')
+      + (enrich.uncounted ? ` · no listener counts for ${enrich.uncounted} (ListenBrainz busy?), so no rarity frames for them; try again later` : '');
     show(buildGraph(artists, enrich), 'Your history', note);
   } catch (err) {
     status(err.message || String(err), 'error');
@@ -152,7 +153,13 @@ els.demo.addEventListener('click', () => {
   addDemoCovers(artists);
   show(buildGraph(artists, enrich), 'Demo (made-up listener)', '', { demo: true });
 });
-els.fit.addEventListener('click', () => view?.fit());
+// where the map is clear of the controls: below the brand and left of the map stack, and beside or below the options card if it's open
+const freeAreas = () => {
+  const box = s => document.querySelector(s).getBoundingClientRect(), opts = box('#opts');
+  const top = box('.topleft').bottom, right = box('#chrome .stack').left, bottom = innerHeight - 40;
+  return opts.width ? [[0, top, opts.left, bottom], [0, opts.bottom, right, bottom]] : [[0, top, right, bottom]];
+};
+els.fit.addEventListener('click', () => view?.fit(freeAreas()));
 els.home.addEventListener('click', () => view?.home());
 els.zoomIn.addEventListener('click', () => view?.zoomBy(1.5));
 els.zoomOut.addEventListener('click', () => view?.zoomBy(1 / 1.5));
