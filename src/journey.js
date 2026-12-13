@@ -5,6 +5,7 @@
 // (the trail), and the tour ends zoomed out on the whole lit map with a summary.
 // Chosen from five prototype variants (branch prototype/journey). Tunables in JOURNEY.
 import { STYLE, esc } from './render.js';
+import { cleanName, SHARE } from './share.js';
 
 export const JOURNEY = {
   GAP_DAYS: 120,   // a step ends before an artist heard more than this long after the step's last one
@@ -96,17 +97,19 @@ const upper1 = s => s[0].toUpperCase() + s.slice(1);
 const round2 = n => { const p = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); return Math.round(n / p) * p; }; // two significant figures
 const times = r => `${r >= 10 ? Math.round(r) : r.toFixed(1).replace(/\.0$/, '')}×`;
 const icon = id => `<span class="jicon"><svg class="ic" viewBox="0 0 24 24"><use href="#i-${id}"/></svg></span>`; // a tile the size of the rarest find's card
-// a shared journey is someone else's: the same facts, without "you"
-const summary = (J, shared) => `<div class="jsum">
-    <div class="jkick">${shared ? 'A music journey' : 'Your journey'}</div>
+// a shared journey is someone else's: the same facts, without "you". by: the sharer's name, if given
+const kicker = (shared, by) => by ? `${by}'s journey` : shared ? 'A music journey' : 'Your journey';
+const summary = (J, shared, by) => `<div class="jsum">
+    <div class="jkick">${esc(kicker(shared, by))}</div>
     <h2>${J.steps.length} artists in ${span(J)}.</h2>
     ${J.genres ? `<div class="jrow">${icon('split')}<p>${shared ? 'Started' : 'You started'} in <b>${esc(upper1(J.genres.start))}</b> and branched into ${J.genres.count} more genre${J.genres.count > 1 ? 's' : ''}. Newest: <b>${esc(upper1(J.genres.newest))}</b>, ${new Date(J.genres.since).getUTCFullYear()}.</p></div>` : ''}
     ${J.niche ? `<div class="jrow">${icon(J.niche.to < J.niche.from ? 'down' : 'up')}<p>${shared ? 'The finds' : 'Your finds'} got <b>${times(J.niche.ratio)} more ${J.niche.to < J.niche.from ? 'niche' : 'mainstream'}</b>: from about ${fmtN(round2(J.niche.from))} listeners to ${fmtN(round2(J.niche.to))}.</p></div>` : ''}
     ${J.rarest ? `<div class="jrow">${card(J.rarest, 72)}<p>${shared ? 'Rarest' : 'Your rarest'} find: <b>${esc(J.rarest.name)}</b>, ${fmtN(J.rarest.listeners)} listeners.</p></div>` : ''}
+    ${shared ? '' : `<input type="text" class="jname" maxlength="${SHARE.MAX_NAME}" placeholder="Your name (optional)" aria-label="Your name, added to the link (optional)" autocomplete="off" spellcheck="false" value="${esc(by)}">`}
     <div class="jacts"><button class="primary jdone"><svg class="ic" viewBox="0 0 24 24"><use href="#i-map"/></svg>${shared ? 'Explore the map' : 'Back to my map'}</button>
       ${shared ? '<button class="jmake"><svg class="ic" viewBox="0 0 24 24"><use href="#i-upload"/></svg>Make your own</button>'
         : '<button class="jshare"><svg class="ic" viewBox="0 0 24 24"><use href="#i-link"/></svg>Share</button>'}</div>
-    ${shared ? '' : '<p class="jhint">The link holds your artists, the month you found each, their genres and links. Nothing is uploaded.</p>'}
+    ${shared ? '' : '<p class="jhint">The link holds your artists, the month you found each, their genres and links, and your name if you add it. Nothing is uploaded.</p>'}
   </div>`;
 
 // ---------- the graph's state during the tour ----------
@@ -214,7 +217,7 @@ export function openJourney(graph, threshold, view, opts = {}) {
     setAll(steps.length); S.sources(null); S.lanes(null); cap.hidden = true; pins.innerHTML = '';
     time.textContent = fmtRange([J.steps[0], J.steps.at(-1)]);
     // the summary is laid out first, so the map can fit beside it (or below), clear of the close button and the time
-    const fin = root.appendChild(Object.assign(document.createElement('div'), { className: 'jfin wait', innerHTML: summary(J, opts.shared) }));
+    const fin = root.appendChild(Object.assign(document.createElement('div'), { className: 'jfin wait', innerHTML: summary(J, opts.shared, opts.shared ? opts.by : myName) }));
     const right = fin.offsetLeft + fin.offsetWidth, under = fin.offsetTop + fin.offsetHeight, low = time.offsetTop;
     await view.fitAnimated(2200, [[right, 0, innerWidth - 64, low], [0, under, innerWidth, low]]);
     if (my !== token) return;
@@ -223,11 +226,14 @@ export function openJourney(graph, threshold, view, opts = {}) {
     const make = fin.querySelector('.jmake'); if (make) make.onclick = () => { closeJourney(); opts.make(); };
     const share = fin.querySelector('.jshare');
     if (share) { // packed ahead, so the click can copy at once (Safari only lets a click write the clipboard straight away)
-      let url; opts.share().then(l => { url = location.origin + location.pathname + l; }).catch(() => { share.disabled = true; });
+      let url;
+      const pack = () => { const by = myName; url = null; opts.share(by).then(l => { if (by === myName) url = location.origin + location.pathname + l; }).catch(() => { share.disabled = true; }); };
+      pack();
+      fin.querySelector('.jname').oninput = ev => { myName = cleanName(ev.target.value); fin.querySelector('.jkick').textContent = kicker(false, myName); pack(); };
       share.onclick = async () => {
         if (!url) return;
         const say = t => { share.lastChild.textContent = t; setTimeout(() => { share.lastChild.textContent = 'Share'; }, 2500); };
-        if (navigator.share && matchMedia('(hover: none)').matches) { try { await navigator.share({ title: 'My music journey', url }); } catch {} return; }
+        if (navigator.share && matchMedia('(hover: none)').matches) { try { await navigator.share({ title: myName ? `${myName}'s music journey` : 'My music journey', url }); } catch {} return; }
         try { await navigator.clipboard.writeText(url); say('Link copied'); } catch { prompt('Copy this link', url); }
       };
     }
@@ -290,6 +296,7 @@ export function openJourney(graph, threshold, view, opts = {}) {
   root.querySelector('.jnext').onclick = () => go(i + 1);
   root.querySelector('.jclose').onclick = closeJourney;
   const onKey = ev => { // capture, ahead of the graph's own keys
+    if (ev.target.matches?.('.jname') && ev.key !== 'Escape') return; // typing a name
     const act = { Escape: closeJourney, ArrowRight: () => go(i + 1), ArrowLeft: () => go(i - 1), ' ': () => play.click() }[ev.key];
     if (act) { ev.preventDefault(); ev.stopImmediatePropagation(); act(); }
   };
@@ -302,5 +309,7 @@ export function openJourney(graph, threshold, view, opts = {}) {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   };
 }
+
+let myName = ''; // typed on the end screen; kept until the page is closed
 
 export function closeJourney() { current?.(); current = null; }

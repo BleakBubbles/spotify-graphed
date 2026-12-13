@@ -2,12 +2,15 @@
 // never reaches a server and nothing is stored. Only what the Journey shows goes in: each artist's name, the
 // month of its first listen (days are spread evenly within the month on the way back, keeping the order), its
 // genre lane and top tags, listener count, way-in song and album, one picture, and the links at or above the
-// sharer's confidence threshold, weight only. No play counts, exact dates or other songs.
+// sharer's confidence threshold, weight only, plus the sharer's name if they typed one. No play counts, exact dates or other songs.
 // A shared link is untrusted input: unpackShare checks every field and rebuilds picture URLs from allowlisted
 // patterns, so nothing from the link reaches the page except as text (through esc) or as one of those URLs.
 import { rarity } from './graph.js';
 
-export const SHARE = { PREFIX: '#j1.', MAX_CHARS: 200_000, MAX_BYTES: 1 << 20, MAX_NODES: 500, MAX_EDGES: 30_000 };
+export const SHARE = { PREFIX: '#j1.', MAX_CHARS: 200_000, MAX_BYTES: 1 << 20, MAX_NODES: 500, MAX_EDGES: 30_000, MAX_NAME: 30 };
+
+// a typed or received name: one short line, without control characters or the ones that flip text direction
+export const cleanName = s => [...s.replace(/[\p{Cc}\u2028-\u202e\u2066-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, SHARE.MAX_NAME).join('');
 
 // pictures: [code, the only URL shape accepted, URL from its captured part]
 const IMG = [
@@ -38,17 +41,17 @@ async function inflate(bytes) { // capped, so a tiny link can't unpack into some
   return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
 }
 
-/** The fragment (starting '#j1.') for a graph: its artists, and its links at or above `threshold`. */
-export async function packShare(graph, threshold) {
+/** The fragment (starting '#j1.') for a graph: its artists, its links at or above `threshold`, and the sharer's name if given. */
+export async function packShare(graph, threshold, name = '') {
   const idx = new Map(graph.nodes.map((n, i) => [n.id, i]));
   const nodes = graph.nodes.map(n => [n.name, month(n.first), graph.lanes.indexOf(n.lane), n.listeners || 0,
     n.firstTrack ?? '', wayIn(n)?.name ?? '', packImg(wayIn(n)?.cover ?? n.image), n.tags.slice(0, 3)]);
   const edges = graph.edges.filter(e => e.weight >= threshold).map(e => [idx.get(e.source), idx.get(e.target), Math.round(e.weight * 1000)]);
-  return SHARE.PREFIX + b64url(await deflate(JSON.stringify({ v: 1, t: threshold, lanes: graph.lanes, nodes, edges })));
+  return SHARE.PREFIX + b64url(await deflate(JSON.stringify({ v: 1, t: threshold, by: cleanName(name) || undefined, lanes: graph.lanes, nodes, edges })));
 }
 
 /**
- * A graph from a fragment, shaped like buildGraph's ({ nodes, edges, lanes }) plus { threshold }; null if
+ * A graph from a fragment, shaped like buildGraph's ({ nodes, edges, lanes }) plus { threshold, by } (by: the sharer's name, or ''); null if
  * the fragment isn't a share link. Throws on a broken or tampered link.
  */
 export async function unpackShare(hash) {
@@ -60,7 +63,7 @@ export async function unpackShare(hash) {
   ok(hash.length <= SHARE.MAX_CHARS && /^[\w-]+$/.test(hash.slice(SHARE.PREFIX.length)));
   let d;
   try { d = JSON.parse(await inflate(unb64url(hash.slice(SHARE.PREFIX.length)))); } catch { bad(); }
-  ok(d && d.v === 1 && typeof d.t === 'number' && d.t >= 0 && d.t <= 1);
+  ok(d && d.v === 1 && typeof d.t === 'number' && d.t >= 0 && d.t <= 1 && (d.by === undefined || str(d.by, 200)));
   ok(Array.isArray(d.lanes) && d.lanes.length <= 20 && d.lanes.every(l => str(l, 60, 1)) && new Set(d.lanes).size === d.lanes.length);
   ok(Array.isArray(d.nodes) && d.nodes.length >= 1 && d.nodes.length <= SHARE.MAX_NODES);
   ok(Array.isArray(d.edges) && d.edges.length <= SHARE.MAX_EDGES);
@@ -91,5 +94,5 @@ export async function unpackShare(hash) {
     };
   });
   const edges = d.edges.map(([s, t, w]) => ({ source: nodes[s].id, target: nodes[t].id, weight: w / 1000 }));
-  return { nodes, edges, lanes: d.lanes, threshold: d.t };
+  return { nodes, edges, lanes: d.lanes, threshold: d.t, by: cleanName(d.by ?? '') };
 }

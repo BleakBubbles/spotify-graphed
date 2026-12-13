@@ -32,6 +32,8 @@ assert.equal(s.nodes[0].image, 'https://i.scdn.co/image/ab67616d00001e02' + 'a'.
 assert.equal(s.nodes[1].image, 'https://commons.wikimedia.org/wiki/Special:FilePath/Some%20Band.jpg?width=256');
 assert.equal(s.nodes[2].image, null, 'hostile picture URL dropped');
 assert.equal(s.threshold, 0.25);
+assert.equal(s.by, '', 'no name unless given');
+assert.equal((await unpackShare(await packShare(g, 0.25, '  Zoë   B. '))).by, 'Zoë B.');
 assert.equal(await unpackShare('#other'), null);
 
 // hostile links: tampered fields, bad encoding, a deflate bomb
@@ -39,7 +41,9 @@ const { deflateRawSync } = await import('node:zlib');
 const make = obj => SHARE.PREFIX + deflateRawSync(JSON.stringify(obj)).toString('base64url');
 const base = { v: 1, t: 0.25, lanes: ['pop'], nodes: [['A', 240, 0, 100, 'x', '', '', ['pop']], ['B', 241, 0, 100, 'y', '', '', []]], edges: [[0, 1, 500]] };
 assert.equal((await unpackShare(make(base))).edges.length, 1);
+assert.equal((await unpackShare(make({ ...base, by: 'a\u202eb\n' + 'x'.repeat(90) }))).by, 'a b ' + 'x'.repeat(26), 'a received name is cleaned and cut');
 const broken = [
+  { ...base, by: { a: 1 } }, { ...base, by: 'x'.repeat(201) },        // a name that isn't text, or far too long
   { ...base, nodes: [base.nodes[1], base.nodes[0]] },                 // months out of order
   { ...base, edges: [[1, 0, 500]] },                                   // a link back in time
   { ...base, edges: [[0, 5, 500]] },                                   // a link to nowhere

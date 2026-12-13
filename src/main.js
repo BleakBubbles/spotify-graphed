@@ -2,7 +2,7 @@ import { parsePlays, buildArtists, selectArtists, HISTORY } from './parse.js';
 import { MetaBrainz, enrichArtists, secondsPerArtist } from './metabrainz.js';
 import { buildGraph } from './graph.js';
 import { layoutGraph } from './layout.js';
-import { renderGraph, stackAlbums } from './render.js';
+import { renderGraph, stackAlbums, esc } from './render.js';
 import { demoData, addDemoCovers } from './demo.js';
 import { fetchCovers } from './covers.js';
 import { unzip } from './unzip.js';
@@ -88,8 +88,8 @@ function show(graph, label, note = '', mode = {}) {
   view = renderGraph(els.svg, els.tip, graph, layout);
   els.playJourney.hidden = false;
   els.playJourney.onclick = () => openJourney(graph, +els.slider.value, view, mode.shared
-    ? { shared: true, make: () => setLanding(true) }
-    : { share: () => packShare(graph, +els.slider.value) });
+    ? { shared: true, by: graph.by, make: () => setLanding(true) }
+    : { share: by => packShare(graph, +els.slider.value, by) });
   const count = c => { els.ecount.textContent = `Showing ${c} of ${graph.edges.length}`; }; // "links" is in the heading
   view.setHideRedundant(!els.showRedundant.checked);
   count(view.setThreshold(+els.slider.value));
@@ -174,12 +174,12 @@ async function openShared() {
   try { g = await unpackShare(location.hash); } catch (err) { setLanding(true); status(err.message, 'error'); return; }
   if (!g) return;
   els.slider.value = g.threshold; slid();
-  show(g, 'Shared journey', '', { shared: true });
+  show(g, g.by ? `${g.by}'s journey` : 'Shared journey', '', { shared: true });
   const years = [g.nodes[0], g.nodes.at(-1)].map(n => new Date(n.first).getUTCFullYear());
   const intro = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'shared-intro' }));
   intro.innerHTML = `<div class="sintro" role="dialog" aria-modal="true" aria-labelledby="sintro-title">
     <svg class="slogo" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-logo"/></svg>
-    <div class="jkick">A music journey</div>
+    <div class="jkick">${g.by ? `${esc(g.by)}'s` : 'A'} music journey</div>
     <h1 id="sintro-title">${g.nodes.length} artists, ${years[0]}${years[1] > years[0] ? `–${years[1]}` : ''}</h1>
     <div class="jacts"><button class="primary splay"><svg class="ic" viewBox="0 0 24 24"><use href="#i-play"/></svg>Play the journey</button>
       <button class="smap"><svg class="ic" viewBox="0 0 24 24"><use href="#i-map"/></svg>Explore the map</button></div>

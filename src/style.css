@@ -34,7 +34,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .guest #new-graph span{display:inline}
 .guest #new-graph::after{content:none} /* it says its name already */
 .brand>.ic{width:22px;height:22px} /* the logo */
-.brand b{white-space:nowrap}
+.brand b{white-space:nowrap;flex:none}
 #source{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* the options card: link confidence, then what to show; folds into its button, which stays in the corner */
 #opts{position:absolute;top:14px;right:14px;width:280px;background:#181818f2;border-radius:12px;padding:12px 14px 14px;box-shadow:0 8px 24px #000a;display:grid;gap:10px}
@@ -335,10 +335,19 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 .jrow p{margin:0;font-size:18px;color:#ddd}
 .jicon{flex:none;display:grid;place-items:center;width:72px;height:72px;background:#242424;color:var(--ink)}
 .jicon .ic{width:32px;height:32px}
+.jname[type=text]{width:100%;padding:10px 18px;font-size:16px} /* 16px: smaller makes iPhones zoom in on focus */
 .jacts{display:flex;gap:12px;flex-wrap:wrap;margin-top:4px}
 .jacts button{display:flex;gap:10px;align-items:center;padding:12px 28px 12px 22px;font-size:16px}
 .jacts .ic{width:20px;height:20px}
 .jhint{margin:0;font-size:13px;color:var(--muted)}
+.jfin{max-height:calc(100dvh - 48px);overflow-y:auto}
+@media (max-width:640px){ /* compact, so Share is on screen on small phones too */
+  .jfin{left:12px;top:12px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:18px}
+  .jsum{gap:14px}
+  .jrow{gap:12px}.jrow p{font-size:16px}
+  .jrow :is(.jicon,.jcard){width:52px;height:52px}
+  .jfin .jacts{gap:8px}.jfin .jacts button{padding:12px 18px 12px 14px;font-size:15px;white-space:nowrap}
+}
 /* a share link opens on a title card over the sharer's map */
 #shared-intro{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:#000a}
 .sintro{width:min(520px,100%);box-sizing:border-box;background:#121212f2;border:1px solid #ffffff1a;border-radius:16px;padding:28px;display:flex;flex-direction:column;gap:14px;animation:jup .5s both}
