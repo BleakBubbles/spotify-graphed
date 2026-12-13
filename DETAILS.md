@@ -1,4 +1,4 @@
-# Spotify Graphed: details
+# Discograph: details
 
 Deploying, how it works and what's missing. To run it, see [README.md](README.md).
 

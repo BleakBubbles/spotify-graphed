@@ -141,7 +141,7 @@ els.build.addEventListener('click', async () => {
     const note = (enrich.unmatched ? ` · ${enrich.unmatched} not found on MusicBrainz` : '')
       + (enrich.failed ? ` · ${enrich.failed} couldn't be looked up (MusicBrainz busy?), try again later` : '')
       + (enrich.uncounted ? ` · no listener counts for ${enrich.uncounted} (ListenBrainz busy?), so no rarity frames for them; try again later` : '');
-    show(buildGraph(artists, enrich), 'Your history', note);
+    show(buildGraph(artists, enrich), 'Your Spotify history', note);
   } catch (err) {
     status(err.message || String(err), 'error');
   } finally { updateBuildState(); }
@@ -151,7 +151,7 @@ els.demo.addEventListener('click', () => {
   const { records: demo, enrich } = demoData();
   const artists = selectArtists(buildArtists(parsePlays(demo)));
   addDemoCovers(artists);
-  show(buildGraph(artists, enrich), 'Demo (made-up listener)', '', { demo: true });
+  show(buildGraph(artists, enrich), 'Demo', '', { demo: true });
 });
 // where the map is clear of the controls: below the brand and left of the map stack, and beside or below the options card if it's open
 const freeAreas = () => {
@@ -178,7 +178,7 @@ async function openShared() {
   const years = [g.nodes[0], g.nodes.at(-1)].map(n => new Date(n.first).getUTCFullYear());
   const intro = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'shared-intro' }));
   intro.innerHTML = `<div class="sintro" role="dialog" aria-modal="true" aria-labelledby="sintro-title">
-    <svg class="slogo" viewBox="0 0 100 100" aria-hidden="true"><use href="#i-logo"/></svg>
+    <svg class="slogo" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-logo"/></svg>
     <div class="jkick">A music journey</div>
     <h1 id="sintro-title">${g.nodes.length} artists, ${years[0]}${years[1] > years[0] ? `–${years[1]}` : ''}</h1>
     <div class="jacts"><button class="primary splay"><svg class="ic" viewBox="0 0 24 24"><use href="#i-play"/></svg>Play the journey</button>

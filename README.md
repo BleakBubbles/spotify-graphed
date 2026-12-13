@@ -1,6 +1,6 @@
 <img src="public/favicon.svg" alt="" width="96">
 
-# Spotify Graphed
+# Discograph
 
 Visualize your music discovery journey in a graph you can explore and share.
 
@@ -12,7 +12,7 @@ npm run dev          # Vite dev server on http://localhost:5173
 npm run build        # production build in dist/
 ```
 
-Spotify Graphed uses vanilla JS ES modules bundled by Vite, with D3 from npm.
+Discograph uses vanilla JS ES modules bundled by Vite, with D3 from npm.
 
 ### How to use
 

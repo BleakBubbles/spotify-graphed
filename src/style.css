@@ -33,7 +33,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .guest #new-graph{display:flex;align-items:center;width:auto;padding:0 16px 0 12px;gap:8px;border-radius:500px;background:var(--ink);color:#000} /* the demo or someone else's map: the way to your own, in words */
 .guest #new-graph span{display:inline}
 .guest #new-graph::after{content:none} /* it says its name already */
-.brand>.ic{width:26px;height:26px} /* the logo */
+.brand>.ic{width:22px;height:22px} /* the logo */
 .brand b{white-space:nowrap}
 #source{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* the options card: link confidence, then what to show; folds into its button, which stays in the corner */
@@ -259,10 +259,12 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 .ldropicon .ic{width:40px;height:40px;stroke-width:2.4}
 #empty.dragging .ldropicon{animation:lbob 1.2s ease-in-out infinite}
 @keyframes lbob{50%{transform:translateY(-8px)}}
+.lfoot{margin:0 0 -16px;font-size:12px;line-height:16px;text-align:center;color:var(--muted);text-wrap:balance} /* sits in the page's padding, so the centred content stays put */
+
 /* over a graph the landing is a small "New map" dialog: the pitch goes, the map stays visible behind */
 .ltitle{display:none;margin:0;font-size:24px;font-weight:900;letter-spacing:-.02em}
 .has-graph #empty{background:#000b}
-.has-graph #empty::before,.has-graph #empty::after,.has-graph :is(.labove,.landing h1){display:none}
+.has-graph #empty::before,.has-graph #empty::after,.has-graph :is(.labove,.landing h1,.lfoot){display:none}
 .has-graph .landing{flex:none;margin:max(48px,calc(50vh - 170px)) auto 48px;position:relative;display:flex;flex-direction:column;align-items:center;gap:18px;width:min(440px,100%);
   background:var(--panel);border-radius:12px;padding:28px 24px 22px;box-shadow:0 16px 48px #000}
 .has-graph .ltitle{display:block}

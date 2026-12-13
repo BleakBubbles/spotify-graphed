@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Spotify Graphed</title>
+<title>Discograph: map your music discovery from your Spotify history</title>
+<meta name="description" content="See how you found your music: every artist at the moment you first heard them, linked to the ones that came before. Made from your Spotify listening history, in your browser.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,900&display=swap">
@@ -13,7 +14,7 @@
 <!-- icons: 24 px, stroked in currentColor; used with <svg class="ic"><use href="#i-…"/></svg> -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <g id="i-logo"><circle cx="50" cy="50" r="47.0" fill="none" stroke="currentColor" stroke-width="5"/><g transform="translate(50 52) scale(.72) translate(-50 -52)"><g fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><path d="M12 42 36 28 64 28 88 42M19 59 50 47 81 59M27 76 50 66 73 76"/></g><g fill="currentColor"><circle cx="12" cy="42" r="7"/><circle cx="36" cy="28" r="7"/><circle cx="64" cy="28" r="7"/><circle cx="88" cy="42" r="7"/><circle cx="19" cy="59" r="6.5"/><circle cx="50" cy="47" r="6.5"/><circle cx="81" cy="59" r="6.5"/><circle cx="27" cy="76" r="6"/><circle cx="50" cy="66" r="6"/><circle cx="73" cy="76" r="6"/></g></g></g><!-- the logo, on a 100-unit grid (viewBox 0 0 100 100); public/favicon.svg is the same in green -->
+    <g id="i-logo" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><circle cx="19" cy="8" r="2"/><path d="M6.5 7.5 11 16.3M13.3 16.5 18 9.8M7 6.3l10 1.4"/></g><!-- the logo; public/favicon.svg is the same in green -->
     <g id="i-upload"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></g>
     <g id="i-close"><path d="M18 6 6 18M6 6l12 12"/></g>
     <g id="i-tune"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></g>
@@ -41,7 +42,7 @@
   <!-- the map's controls, floating over the graph -->
   <div id="chrome">
     <div class="topleft"><!-- the brand is a label; the one action beside it is its own button, like the map's -->
-      <div class="brand"><svg class="ic" viewBox="0 0 100 100"><use href="#i-logo"/></svg><b>Spotify Graphed</b><span id="source"></span></div>
+      <div class="brand"><svg class="ic" viewBox="0 0 24 24"><use href="#i-logo"/></svg><b>Discograph</b><span id="source"></span></div>
       <button id="new-graph" class="ib" aria-label="New graph" data-tip="New graph"><svg class="ic" viewBox="0 0 24 24"><use href="#i-upload"/></svg><span>Make your own</span></button>
     </div>
     <div id="opts">
@@ -82,7 +83,7 @@
     <div class="landing">
       <button id="close-landing" class="ib" aria-label="Back to your graph" data-tip="Back to your graph"><svg class="ic" viewBox="0 0 24 24"><use href="#i-close"/></svg></button>
       <h2 id="new-map-title" class="ltitle">New map</h2>
-      <div class="labove"><svg class="ic llogo" viewBox="0 0 100 100"><use href="#i-logo"/></svg></div>
+      <div class="labove"><svg class="ic llogo" viewBox="0 0 24 24"><use href="#i-logo"/></svg></div>
       <div class="lcore"><h1>Visualize your music discovery journey.</h1>
         <div class="lctas">
           <label id="drop"><input id="files" type="file" accept=".zip,.json" multiple>
@@ -97,6 +98,7 @@
             <li><b>Get your data from Spotify</b><span>On its <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">privacy page</a>, request both <i>Account data</i> (this year's data, takes 5 days to arrive) and <i>Extended streaming history</i> (all listening data, takes 30 days).</span></li>
             <li><b>Drop the .zip file here when it arrives</b><span>Your data won't be stored anywhere except in your browser.</span></li></ol></details></div>
     </div>
+    <p class="lfoot">Discograph is an independent project, not affiliated with Spotify.</p>
     <!-- ready to drop: shown while a file is dragged over the landing -->
     <div class="ldropzone" aria-hidden="true"><div class="ldropicon"><svg class="ic" viewBox="0 0 24 24"><use href="#i-upload"/></svg></div>
       <b>Drop your Spotify data</b><span>.zip or .json</span></div>
