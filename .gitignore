@@ -7,3 +7,10 @@ dist/
 .claude/settings.local.json
 .playwright-mcp/
 BACKLOG.md
+# Real Spotify exports: the repo is public
+my_spotify_data*.zip
+Streaming_History*.json
+StreamingHistory*.json
+Spotify Account Data/
+Spotify Extended Streaming History/
+!test/fixtures/*
