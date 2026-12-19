@@ -15,6 +15,7 @@ export const JOURNEY = {
   DRAW: 900,       // ms a link takes to draw on
   STAGGER: 450,    // ms between artists lighting up within a step
   REVEAL: { rare: 250, epic: 700, legendary: 1500 }, // extra ms after a frame reveal, so the grand ones aren't rushed
+  SPEEDS: [1, 1.5, 2], // the speed button's: they divide HOLD, FLY and STAGGER. Links drawing on and frame reveals keep their pace
   SETTLE: 1500,    // ms after a step's last artist starts before its animations are all done and, paused, the map can be moved
   // zoom caps, as the smallest portrait on screen (px), from the screen size; tune through use.
   // minPortrait: how far out the camera may go to show where links start (885×936 fits starting points 3 lanes up);
@@ -148,6 +149,7 @@ function stage(svg) {
 
 // ---------- the tour ----------
 let current = null;
+const SPEED_KEY = 'dg:speed';
 
 // opts: { share: name => Promise<packed graph> } on your own map; { shared: true, make() } on a shared one
 export function openJourney(graph, threshold, view, opts = {}) {
@@ -159,10 +161,12 @@ export function openJourney(graph, threshold, view, opts = {}) {
     <div class="jtime" aria-live="polite"></div>
     <div class="jcap"><p class="jnote"></p><ul class="jlist" aria-live="polite"></ul></div>
     <div class="jctl"><div class="jbar"><div class="sl"><input type="range" min="0" step="1" value="0" aria-label="Place in the journey"></div><div class="jyears" aria-hidden="true"></div></div>
-      <button class="jprev" aria-label="Previous step"><svg class="ic" viewBox="0 0 24 24"><use href="#i-prev"/></svg></button><button class="jplay" aria-label="Pause"><svg class="ic" viewBox="0 0 24 24"><use href="#i-pause"/></svg></button><button class="jnext" aria-label="Next step"><svg class="ic" viewBox="0 0 24 24"><use href="#i-next"/></svg></button></div>`;
+      <button class="jprev" aria-label="Previous step"><svg class="ic" viewBox="0 0 24 24"><use href="#i-prev"/></svg></button><button class="jplay" aria-label="Pause"><svg class="ic" viewBox="0 0 24 24"><use href="#i-pause"/></svg></button><button class="jnext" aria-label="Next step"><svg class="ic" viewBox="0 0 24 24"><use href="#i-next"/></svg></button><button class="jspeed"></button></div>`;
   document.body.classList.add('cinema');
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
   const S = stage(view.svg), cap = root.querySelector('.jcap'), pins = root.querySelector('.jpins'), time = root.querySelector('.jtime');
+  let speed = 1; // the viewer's own, kept on this device
+  try { speed = JOURNEY.SPEEDS.find(s => s === +localStorage.getItem(SPEED_KEY)) ?? 1; } catch {}
   let steps, i = -1, playing = true, token = 0, timer, settled = false;
   // at rest (paused, or on the end screen, with every animation done) the map can be panned and zoomed; nothing on
   // it can be opened, and artists not reached yet are hidden, so wandering ahead gives nothing away
@@ -291,7 +295,7 @@ export function openJourney(graph, threshold, view, opts = {}) {
       if (fitK(b) >= kMin) box.splice(0, 4, ...b);
     }
     // never closer than the default view; the cap limits starting points only, the step's own artists always fit
-    await view.camera((box[0] + box[1]) / 2, (box[2] + box[3]) / 2, Math.min(k0, fitK(box)), JOURNEY.FLY, W / 2, bottom / 2);
+    await view.camera((box[0] + box[1]) / 2, (box[2] + box[3]) / 2, Math.min(k0, fitK(box)), JOURNEY.FLY / speed, W / 2, bottom / 2);
     if (my !== token) return;
     pinOffscreen(st, bottom);
     const lit = new Set(); S.sources(lit);
@@ -306,15 +310,21 @@ export function openJourney(graph, threshold, view, opts = {}) {
         if (s === lead) note.classList.remove('wait');
         if (s.n.rarity === 'legendary' && S.frames) burst(s.n);
       }, S.into.get(s.n.id)?.length ? JOURNEY.DRAW : 0);
-      await sleep(JOURNEY.STAGGER + (S.frames ? JOURNEY.REVEAL[s.n.rarity] ?? 0 : 0)); if (my !== token) return;
+      await sleep(JOURNEY.STAGGER / speed + (S.frames ? JOURNEY.REVEAL[s.n.rarity] ?? 0 : 0)); if (my !== token) return;
     }
-    if (playing && !held) timer = setTimeout(() => go(i + 1), JOURNEY.HOLD);
+    if (playing && !held) timer = setTimeout(() => go(i + 1), JOURNEY.HOLD / speed);
     await sleep(JOURNEY.SETTLE); if (my !== token) return;
     settled = true; rest();
   };
 
   const play = root.querySelector('.jplay');
   play.onclick = () => { playing = !playing; play.setAttribute('aria-label', playing ? 'Pause' : 'Play'); play.querySelector('use').setAttribute('href', playing ? '#i-pause' : '#i-play'); if (playing) go(i + 1); else { clearTimeout(timer); rest(); } };
+  const pace = root.querySelector('.jspeed'), showPace = () => { pace.textContent = `${speed}×`; pace.setAttribute('aria-label', `Speed: ${speed}×`); };
+  showPace();
+  pace.onclick = () => {
+    speed = JOURNEY.SPEEDS[(JOURNEY.SPEEDS.indexOf(speed) + 1) % JOURNEY.SPEEDS.length]; showPace();
+    try { localStorage.setItem(SPEED_KEY, speed); } catch {}
+  };
   root.querySelector('.jprev').onclick = () => go(i - 1);
   root.querySelector('.jnext').onclick = () => go(i + 1);
   root.querySelector('.jclose').onclick = closeJourney;

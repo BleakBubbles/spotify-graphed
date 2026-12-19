@@ -339,6 +339,8 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 .jlist li.on{opacity:1}
 .jarr{color:var(--muted)}
 .jctl{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px;box-sizing:border-box;width:min(480px,92vw);background:#181818f2;border-radius:20px;padding:8px 18px 6px}
+.jctl .jspeed{position:absolute;right:12px;bottom:6px;min-width:52px;height:36px;padding:0;border:0;color:var(--muted);font-size:14px;font-weight:700} /* out of the row, so play stays centred */
+.jctl .jspeed:hover{color:var(--ink)}
 /* the progress bar: the slider's look, a year under the step it starts at */
 .jbar{width:100%}
 .jbar input{touch-action:none}
