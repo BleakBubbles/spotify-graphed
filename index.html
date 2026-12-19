@@ -90,9 +90,14 @@
             <svg class="ic" viewBox="0 0 24 24"><use href="#i-upload"/></svg><span>Choose your Spotify data</span></label>
           <button id="demo"><svg class="ic" viewBox="0 0 24 24"><use href="#i-play"/></svg><span>Try the demo</span></button></div></div>
       <div class="lbelow">
-        <p id="file-note"></p>
-        <div class="lnext"><label class="lsel" for="top-n">Artists <select id="top-n"><option>75</option><option selected>150</option><option>250</option></select></label>
-          <button id="build" class="primary" disabled>Build my map</button></div>
+        <!-- like a form: the chosen file, then its submit button, which the progress bar replaces while artists are looked up -->
+        <div id="chosen">
+          <div class="cfile"><p><b id="file-name"></b><span id="file-note"></span></p>
+            <button id="remove-file" class="ib" aria-label="Remove file" data-tip="Remove file"><svg class="ic" viewBox="0 0 24 24"><use href="#i-close"/></svg></button></div>
+          <button id="build" class="primary"><span>Build my map</span><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          <div id="progress" hidden><div class="pbar" role="progressbar" aria-labelledby="progress-text" aria-valuemin="0"><i></i></div>
+            <p><span id="progress-text" role="status"></span> · <button id="cancel">Cancel</button></p></div>
+        </div>
         <details class="lhow"><summary>Haven't got your data yet?</summary>
           <ol>
             <li><b>Get your data from Spotify</b><span>On its <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">privacy page</a>, request both <i>Account data</i> (this year's data, takes 5 days to arrive) and <i>Extended streaming history</i> (all listening data, takes 30 days).</span></li>

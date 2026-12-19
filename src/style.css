@@ -3,13 +3,12 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "DM Sans",system-ui,sans-serif;display:grid;grid-template-rows:1fr}
 label{display:grid;gap:4px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
-input[type=text],select{background:var(--card);color:var(--ink);border:1px solid transparent;border-radius:500px;padding:8px 14px;font:inherit;font-size:14px;text-transform:none;letter-spacing:0;width:220px}
-select{width:auto}
+input[type=text]{background:var(--card);color:var(--ink);border:1px solid transparent;border-radius:500px;padding:8px 14px;font:inherit;font-size:14px;text-transform:none;letter-spacing:0;width:220px}
 button{font:inherit;font-weight:700;border-radius:500px;padding:8px 20px;border:1px solid #7c7c7c;background:transparent;color:var(--ink);cursor:pointer;min-height:40px;transition:transform .1s,border-color .1s}
 button:hover:not(:disabled){transform:scale(1.04);border-color:var(--ink)}
 button.primary{background:var(--accent);color:#000;border-color:var(--accent)}
 button:disabled{opacity:.4;cursor:not-allowed}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .no-frames .frame,.no-frames .frame-under{display:none}
 #status[data-kind=error]{color:var(--err)}
 
@@ -236,10 +235,30 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 #drop *{pointer-events:none} /* its children never steal drag events from the page */
 #demo{display:flex;gap:10px;align-items:center;padding:13px 26px 13px 20px;font-size:16px;border-color:#7c7c7c}
 #demo .ic{width:18px;height:18px}
-#file-note{margin:0;font-size:14px;color:var(--accent);font-weight:700}
-#empty:has(#file-note:empty) :is(#file-note,.lnext){display:none} /* Build appears once a file is in */
-.lnext{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center}
-.lsel{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
+/* like a form: the chosen file in a box, with Build as its submit button; the help is for people without a file */
+#chosen{width:min(480px,100%);display:grid;gap:14px;padding:14px;border-radius:12px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
+#empty:not(.ready) #chosen,#empty.ready .lhow{display:none}
+.cfile{display:flex;align-items:center;gap:12px;min-height:40px;text-align:left}
+.cfile::before{content:'✓' / '';flex:none;display:grid;place-items:center;width:28px;height:28px;margin-left:4px;border-radius:50%;background:#1ed76026;color:var(--accent);font-weight:800}
+.cfile p{flex:1;margin:0;display:grid;line-height:1.35}
+.cfile b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#file-note{font-size:13px;color:var(--muted)}
+#remove-file[hidden],#build[hidden]{display:none}
+#build{display:flex;gap:10px;align-items:center;justify-content:center;height:52px;border:0;font-size:16px;font-weight:800}
+#build:hover{background:#3be477;transform:scale(1.02)}
+#build .ic{width:20px;height:20px}
+/* looking artists up: a bar like Spotify's player, as tall as the Build button it replaces; only the dot at its tip pulses */
+#progress{height:52px;padding:0 8px;display:grid;align-content:center;gap:10px;text-align:center;font-size:14px;line-height:20px;color:var(--muted);font-variant-numeric:tabular-nums}
+#progress[hidden]{display:none}
+#progress p{margin:0}
+.pbar{height:4px;border-radius:2px;background:#4d4d4d}
+.pbar i{display:block;position:relative;height:100%;border-radius:2px;background:var(--accent);width:calc(var(--p,0)*100%);transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.pbar i::after{content:'';position:absolute;right:-5px;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--accent);animation:ppulse 1.6s ease-in-out infinite}
+@keyframes ppulse{50%{transform:scale(1.35)}}
+@media (prefers-reduced-motion:reduce){.pbar i::after{animation:none}}
+#cancel{border:0;padding:0;min-height:0;font-size:inherit;line-height:inherit;position:relative}
+#cancel::after{content:'';position:absolute;inset:-12px} /* a bigger target for fingers */
+#cancel:hover{text-decoration:underline;transform:none}
 /* how to get the data: folded, the same width open or closed so the question never moves */
 .lhow{color:#b3b3b3;font-size:14px;text-align:left;margin-top:10px;width:min(560px,100%)}
 .lhow summary{cursor:pointer;color:var(--ink);font-weight:700;list-style:none;display:flex;justify-content:center;gap:8px;align-items:center}
@@ -274,6 +293,7 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 .has-graph #drop{padding:14px 22px;white-space:nowrap}
 .has-graph .lbelow{padding:0;gap:16px;align-self:stretch} /* full width, so the help opens without moving its question */
 .has-graph .lhow{margin-top:0}
+.has-graph #chosen{width:100%;background:#1f1f1f}
 #empty #status{position:absolute;left:0;right:0;bottom:72px;margin:0;text-align:center;font-size:14px;color:var(--muted)} /* build progress mustn't shift the centred content */
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 

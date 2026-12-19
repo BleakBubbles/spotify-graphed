@@ -11,7 +11,7 @@ import { packShare, unpackShare } from './share.js';
 
 const $ = id => document.getElementById(id);
 const els = {
-  files: $('files'), fileNote: $('file-note'), topN: $('top-n'),
+  files: $('files'), fileName: $('file-name'), fileNote: $('file-note'), removeFile: $('remove-file'), progress: $('progress'), progressText: $('progress-text'), cancel: $('cancel'),
   build: $('build'), demo: $('demo'), status: $('status'), slider: $('threshold'), tval: $('threshold-val'),
   ecount: $('edge-count'), showUnlinked: $('show-unlinked'), showRedundant: $('show-redundant'), showFrames: $('show-frames'), svg: $('graph'), tip: $('tip'), empty: $('empty'), fit: $('fit'), home: $('home'), playJourney: $('play-journey'),
   zoomIn: $('zoom-in'), zoomOut: $('zoom-out'), source: $('source'), newGraph: $('new-graph'), closeLanding: $('close-landing'), opts: $('opts'), optsBtn: $('opts-btn'), toast: $('toast-slot'),
@@ -26,8 +26,23 @@ const status = (msg, kind = '') => {
   els.status.textContent = msg; els.status.dataset.kind = kind;
   els.status.style.animation = 'none'; void els.status.offsetWidth; els.status.style.animation = ''; // replay the toast's fade
 };
+// looking artists up, before there's a map to show: a bar in the Build button's place. progress() puts the button back
+const progress = (i, n, what = 'Looking up artists') => {
+  const on = n > 0, bar = els.progress.querySelector('.pbar');
+  els.build.hidden = els.removeFile.hidden = on; els.progress.hidden = !on;
+  if (!on) return;
+  els.progressText.textContent = `${what} ${i}/${n}`;
+  bar.setAttribute('aria-valuemax', n); bar.setAttribute('aria-valuenow', i); bar.style.setProperty('--p', i / n);
+};
+// stops a lookup that has no map yet; artists already found stay cached, so building again picks up from there
+function cancelLookup() {
+  if (els.progress.hidden) return;
+  current?.client.stop(); current = null;
+  progress();
+}
 // the landing: open first, and again from "New graph"; the status line goes with it (build progress), else it's a toast
 function setLanding(open) {
+  if (!open) cancelLookup(); // closing the dialog: no map should turn up later
   els.empty.hidden = !open;
   $('chrome').inert = open; // the map's controls sit behind the landing: keep keyboard and screen readers out
   (open ? els.empty : els.toast).append(els.status);
@@ -39,6 +54,8 @@ function setLanding(open) {
 }
 
 async function readFiles(fileList) {
+  cancelLookup(); // it's for the file this one replaces
+  setReady(false); status('');
   records = [];
   for (const f of fileList) {
     try {
@@ -55,12 +72,21 @@ async function readFiles(fileList) {
   const years = [...new Set(records.map(r => (r.ts ?? r.endTime ?? '').slice(0, 4)))].filter(Boolean).sort();
   els.fileNote.textContent = records.length
     ? `${kind}: ${records.length.toLocaleString()} plays${years.length ? `, ${years[0]}${years.length > 1 ? `–${years.at(-1)}` : ''}` : ''}`
-    : 'No listening history found in that';
-  updateBuildState();
+    : '';
+  els.fileName.textContent = fileList.length > 1 ? `${fileList.length} files` : fileList[0]?.name ?? '';
+  if (records.length) { setReady(true); els.build.focus(); }
+  else if (!els.status.textContent) status('No listening history found in that', 'error');
 }
-const updateBuildState = () => { els.build.disabled = !records.length; };
+// a file is in: it shows below the buttons, with Build as its submit button
+const setReady = on => els.empty.classList.toggle('ready', on);
 
-els.files.addEventListener('change', () => readFiles(els.files.files));
+els.files.addEventListener('change', () => {
+  const files = [...els.files.files];
+  els.files.value = ''; // so choosing the same file again counts as a change
+  readFiles(files);
+});
+els.removeFile.addEventListener('click', () => { records = []; setReady(false); els.files.focus(); });
+els.cancel.addEventListener('click', () => { cancelLookup(); els.build.focus(); });
 // a file dragged over the landing makes the whole page the drop target (.dragging shows .ldropzone).
 // dragenter/dragleave fire for every child crossed, so count them to know when the file has really left
 let dragDepth = 0;
@@ -81,6 +107,8 @@ function show(graph, label, note = '', mode = {}) {
   const layout = layoutGraph(graph);
   if (!mode.shared && location.hash) history.replaceState(null, '', location.pathname + location.search); // a map of your own: the share link is done with
   view?.destroy();
+  progress();
+  setReady(false); // the New map dialog starts over
   setLanding(false);
   document.body.classList.add('has-graph');
   // on the demo or someone else's map the New graph button says so in words: it's the way to your own
@@ -139,7 +167,6 @@ addEventListener('keydown', ev => { if (ev.key === 'Escape' && !els.empty.hidden
 // The map shows as soon as names, genres and listener counts are in. Its links then fill in by first listen, about one
 // artist a second, with covers alongside; when the last is in, the artists settle into their final places, once
 els.build.addEventListener('click', async () => {
-  els.build.disabled = true;
   const label = 'Your Spotify history';
   let build, graph, count, timer;
   const on = () => build === current; // false once another map has taken over
@@ -152,22 +179,24 @@ els.build.addEventListener('click', async () => {
   try {
     const plays = parsePlays(records);
     if (!plays.length) throw new Error('No music plays of 30 s or longer found in those files');
-    const artists = selectArtists(buildArtists(plays), { topN: +els.topN.value });
+    const artists = selectArtists(buildArtists(plays));
     // fanart.tv portraits: a key from .env.local in dev, else the Cloudflare proxy in production builds
     const client = new MetaBrainz({ fanartKey: import.meta.env.VITE_FANART_KEY, fanartProxy: import.meta.env.PROD ? '/api/fanart/' : '' });
     current?.client.stop();
     build = current = { client };
-    status(`Looking up ${artists.length} artists…`);
+    status('');
+    progress(0, artists.length);
+    els.cancel.focus(); // the button that had the focus is gone
     // covers come from another service, so they load meanwhile: every artist's top card first. Their progress shows
     // only if they finish last
     let looking = true;
     const byTime = [...artists].sort((a, b) => a.first - b.first);
     const covers = fetchCovers([...byTime.map(a => stackAlbums(a)[0]), ...byTime.flatMap(stackAlbums)].filter(Boolean), (i, n) => {
-      if (on() && !looking) status(`Fetching album covers ${i}/${n}`, 'busy');
+      if (on() && !looking) graph ? status(`Fetching album covers ${i}/${n}`, 'busy') : progress(i, n, 'Fetching album covers');
       return on();
     });
     const enrich = await enrichArtists(client, artists, {
-      onMatch: (i, n) => { if (on() && !graph) status(`Looking up artists ${i}/${n}`); },
+      onMatch: (i, n) => { if (on() && !graph) progress(i, n); },
       onReady: early => {
         if (!on()) return;
         graph = Object.assign(buildGraph(artists, early), { live: true });
@@ -184,9 +213,10 @@ els.build.addEventListener('click', async () => {
     const note = (enrich.unmatched ? ` · ${enrich.unmatched} not found on MusicBrainz` : '')
       + (enrich.failed ? ` · ${enrich.failed} couldn't be looked up (MusicBrainz busy?), try again later` : '')
       + (enrich.uncounted ? ` · no listener counts for ${enrich.uncounted} (ListenBrainz busy?), so no rarity frames for them; try again later` : '');
+    const retry = !!(enrich.failed || enrich.uncounted); // something to gain from building again, so keep the file at hand
     if (!graph) { // everything was cached: straight to the finished map
       await covers;
-      if (on()) show(buildGraph(artists, enrich), label, note);
+      if (on()) { show(buildGraph(artists, enrich), label, note); setReady(retry); }
       return;
     }
     await settle();
@@ -195,15 +225,15 @@ els.build.addEventListener('click', async () => {
     if (!on()) return;
     for (const n of graph.nodes) n.image = n.e.image;
     graph.live = false; fill();
-    done(graph, label, note);
+    done(graph, label, note); setReady(retry);
   } catch (err) {
     if (build && !on()) return;
     if (graph) { // the connection went partway: keep the map, with the links that made it
       graph.live = false;
       await settle();
-      if (on()) status(`${err.message}. Some links are missing: build your map again to add them`, 'error');
+      if (on()) setReady(true), status(`${err.message}. Some links are missing: build your map again to add them`, 'error');
     } else status(err.message || String(err), 'error');
-  } finally { clearInterval(timer); if (on()) current = null; updateBuildState(); }
+  } finally { clearInterval(timer); if (on()) { current = null; progress(); } }
 });
 
 els.demo.addEventListener('click', () => {
@@ -224,7 +254,6 @@ els.zoomIn.addEventListener('click', () => view?.zoomBy(1.5));
 els.zoomOut.addEventListener('click', () => view?.zoomBy(1 / 1.5));
 slid();
 if (!location.hash.startsWith('#j1.')) setLanding(true); // a share link opens straight onto its map
-updateBuildState();
 
 // a share link (#j1.…): someone's journey, packed into the link. It opens on a title card over their map; Play runs
 // the Journey, which ends on the map; "Make your own" opens the landing
