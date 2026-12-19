@@ -36,4 +36,6 @@ const page = await call(path);
 assert.equal(await page.text(), 'app /'); assert.equal(page.headers.get('X-Robots-Tag'), 'noindex');
 assert.equal((await call('/api/fanart/nope')).status, 400, 'the fanart.tv proxy runs here too');
 assert.equal((await call('/api/other')).status, 404);
+const missing = await call('/assets/index-gone.css');
+assert.equal(missing.status, 404); assert.equal(missing.headers.get('Cache-Control'), 'no-store', 'a file missing mid-deploy is never cached');
 console.log('worker ok');

@@ -2,6 +2,7 @@
 //   POST /api/share      stores a packed journey (src/share.js) for a year, answers with its ID
 //   GET  /api/share/<id> the packed journey back
 //   GET  /api/fanart/<mbid>
+//   /assets/<missing>    404, never cached
 //   anything else        the app, which reads /s/<id> itself
 import { unpackShare, SHARE } from '../src/share.js';
 import { onRequestGet as fanart } from '../functions/api/fanart/[mbid].js';
@@ -36,6 +37,7 @@ export default {
       const packed = what === 'share' && SHARE.ID.test(id) ? await env.SHARES.get(id) : null;
       return packed ? text(packed) : text('not found', 404);
     }
+    if (api === 'assets') return text('not found', 404); // mid-deploy a new file can be missing for a moment: the app's page in its place would get cached
     const page = await env.ASSETS.fetch(new Request(new URL('/', request.url), request));
     if (api !== 's') return page;
     const res = new Response(page.body, page);
