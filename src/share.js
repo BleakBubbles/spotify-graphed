@@ -1,5 +1,5 @@
-// Sharing a journey by link. The graph is packed into the link's #fragment (JSON, deflated, base64url), so it
-// never reaches a server and nothing is stored. Only what the Journey shows goes in: each artist's name, the
+// Sharing a journey by link. The graph is packed into text (JSON, deflated, base64url), which the server keeps for a
+// year (worker/index.js) under a short link, /s/<id>. If it can't be saved, the text itself is the link's #fragment. Only what the Journey shows goes in: each artist's name, the
 // month of its first listen (days are spread evenly within the month on the way back, keeping the order), its
 // genre lane and top tags, listener count, way-in song and album, one picture, and the links at or above the
 // sharer's confidence threshold, weight only, plus the sharer's name if they typed one. No play counts, exact dates or other songs.
@@ -7,7 +7,7 @@
 // patterns, so nothing from the link reaches the page except as text (through esc) or as one of those URLs.
 import { rarity } from './graph.js';
 
-export const SHARE = { PREFIX: '#j1.', MAX_CHARS: 200_000, MAX_BYTES: 1 << 20, MAX_NODES: 500, MAX_EDGES: 30_000, MAX_NAME: 30 };
+export const SHARE = { PREFIX: '#j1.', MAX_CHARS: 200_000, MAX_BYTES: 1 << 20, MAX_NODES: 500, MAX_EDGES: 30_000, MAX_NAME: 30, ID: /^[A-Za-z0-9]{10}$/ };
 
 // a typed or received name: one short line, without control characters or the ones that flip text direction
 export const cleanName = s => [...s.replace(/[\p{Cc}\u2028-\u202e\u2066-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, SHARE.MAX_NAME).join('');
@@ -48,6 +48,25 @@ export async function packShare(graph, threshold, name = '') {
     n.firstTrack ?? '', wayIn(n)?.name ?? '', packImg(wayIn(n)?.cover ?? n.image), n.tags.slice(0, 3)]);
   const edges = graph.edges.filter(e => e.weight >= threshold).map(e => [idx.get(e.source), idx.get(e.target), Math.round(e.weight * 1000)]);
   return SHARE.PREFIX + b64url(await deflate(JSON.stringify({ v: 1, t: threshold, by: cleanName(name) || undefined, lanes: graph.lanes, nodes, edges })));
+}
+
+/** Stores a packed graph and gives its short address, or the long one if that fails (offline, over a limit, no server in dev). */
+export async function saveShare(packed) {
+  try { // 4 s at most: browsers only let a click copy or share for about 5
+    const res = await fetch('/api/share', { method: 'POST', body: packed, signal: AbortSignal.timeout(4000) }), id = await res.text();
+    if (res.ok && SHARE.ID.test(id)) return '/s/' + id;
+  } catch {}
+  return '/' + packed;
+}
+
+/** The packed graph an address stands for: from storage for /s/<id>, else its fragment. Throws if it can't be had. */
+export async function loadShare({ pathname, hash }) {
+  if (!pathname.startsWith('/s/')) return hash;
+  const id = pathname.slice(3).replace(/\/$/, '');
+  const res = SHARE.ID.test(id) ? await fetch('/api/share/' + id).catch(() => null) : { status: 404 };
+  if (res?.status === 404) throw new Error('This shared journey has expired or never existed');
+  if (!res?.ok) throw new Error('Could not load this shared journey. Check your connection and reload the page.');
+  return res.text();
 }
 
 /**

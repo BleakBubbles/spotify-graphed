@@ -1,0 +1,20 @@
+# The live site: a Cloudflare Worker that serves dist/ and, for anything that isn't a file there, runs worker/index.js.
+# Pushing to main deploys it. `name` must stay the Worker's name in the dashboard.
+name = "spotify-graphed"
+main = "worker/index.js"
+compatibility_date = "2026-06-01"
+workers_dev = false # only discograph.app, whose domain is set in the dashboard
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+
+# shared journeys; with no id, the first deploy creates the storage
+[[kv_namespaces]]
+binding = "SHARES"
+
+# new share links per visitor: 10 a minute
+[[ratelimits]]
+name = "SHARE_LIMIT"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }

@@ -1,4 +1,4 @@
-// Cloudflare Pages Function: GET /api/fanart/<mbid>
+// GET /api/fanart/<mbid>, served by worker/index.js
 // Calls fanart.tv with the key held as a Cloudflare secret (FANART_KEY), so the key never reaches
 // the browser. Returns only { artistthumb: [...] }; an artist fanart.tv doesn't know gets an empty list.
 

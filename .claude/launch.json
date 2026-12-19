@@ -2,6 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     { "name": "dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173 },
-    { "name": "dev-lan", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "--host", "--port", "5173", "--strictPort"], "port": 5173 }
+    { "name": "dev-lan", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "--host", "--port", "5173", "--strictPort"], "port": 5173 },
+    { "name": "worker", "runtimeExecutable": "npx", "runtimeArgs": ["--yes", "wrangler", "dev", "--port", "8787"], "port": 8787 }
   ]
 }

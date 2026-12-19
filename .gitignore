@@ -2,6 +2,7 @@ node_modules/
 test/e2e.png
 __pycache__/
 dist/
+.wrangler/
 .env.local
 .dev.vars
 .claude/settings.local.json

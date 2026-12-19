@@ -2,15 +2,15 @@
 
 Deploying, how it works and what's missing. To run it, see [README.md](README.md).
 
-## Deploying (Cloudflare Pages)
+## Deploying (Cloudflare Workers)
 
-Build command `npm run build`, output folder `dist`. The `functions/` folder deploys with it: `functions/api/fanart/[mbid].js` is a small proxy that calls fanart.tv with a key kept on Cloudflare, so portraits from fanart.tv work without the key ever reaching the browser.
+The site is a Cloudflare Worker, set up in `wrangler.toml`: it serves the built `dist` folder, and `worker/index.js` answers the rest (short share links, and a proxy that calls fanart.tv with a key kept on Cloudflare). Every push to `main` builds (`npm run build`) and deploys (`npx wrangler deploy`) it.
 
-1. In the Cloudflare dashboard: **Workers & Pages → Create application**, then the link to **Pages** at the bottom of the page (the main button makes a Worker, which wouldn't pick up `functions/`) → **Import an existing Git repository** → this repo.
-2. Production branch `main`, build command `npm run build`, output directory `dist`. No environment variables are needed. **Save and Deploy**; after that every push to `main` deploys.
-3. Optional, for fanart.tv portraits: **Settings → Variables and Secrets → Add**, name `FANART_KEY`, your fanart.tv key (a project key for a public site), **Encrypt**, then redeploy. Don't use a `VITE_` variable here: those are built into the public JavaScript. Without it the site works with Wikidata portraits only.
+- `name` in `wrangler.toml` must match the Worker's name in the Cloudflare dashboard.
+- **Shared journeys** are kept in a KV namespace (binding `SHARES`), each for a year. The first deploy creates it. The free plan allows 1,000 new links a day; past that, Share gives the long link instead.
+- **Optional, for fanart.tv portraits:** in the Worker's **Settings → Variables and Secrets**, add the secret `FANART_KEY` (a project key for a public site). Don't use a `VITE_` variable: those are built into the public JavaScript. Without it the site works with Wikidata portraits only.
 
-To try the function locally: `npm run build`, then `npx wrangler pages dev dist` with the key in a `.dev.vars` file (`FANART_KEY=...`).
+To run it all locally, with made-up storage: `npm run build`, then `npx wrangler dev`. Keys go in a `.dev.vars` file (`FANART_KEY=...`). Under `npm run dev` there's no server part, so Share gives the long link.
 
 ## How it works
 
@@ -28,7 +28,8 @@ To try the function locally: `npm run build`, then `npx wrangler pages dev dist`
 | `src/demo.js` | The demo: a made-up listener of real artists |
 | `src/demo-data.js` | Its snapshot of real songs, covers, tags, listener counts and similarity |
 | `src/journey.js` | The Journey: a full-screen tour of your discovery on the graph itself. Tunables in `JOURNEY` |
-| `src/share.js` | Share links: the Journey's map packed into the link's `#j1.` fragment, never sent to a server; unpacking checks every field |
+| `src/share.js` | Share links: the Journey's map packed into text, saved under a short link (`/s/…`) or, if that fails, put in the link itself (`#j1.…`); unpacking checks every field |
+| `worker/index.js` | The server part: stores and returns shared journeys, and runs the fanart.tv proxy |
 
 ### Link weight (confidence)
 

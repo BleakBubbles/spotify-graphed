@@ -5,7 +5,7 @@
 // (the trail), and the tour ends zoomed out on the whole lit map with a summary.
 // Chosen from five prototype variants (branch prototype/journey). Tunables in JOURNEY.
 import { STYLE, esc } from './render.js';
-import { cleanName, SHARE } from './share.js';
+import { cleanName, saveShare, SHARE } from './share.js';
 
 export const JOURNEY = {
   GAP_DAYS: 120,   // a step ends before an artist heard more than this long after the step's last one
@@ -92,7 +92,7 @@ const summary = (J, shared, by) => `<div class="jsum">
     <div class="jacts"><button class="primary jdone"><svg class="ic" viewBox="0 0 24 24"><use href="#i-map"/></svg>${shared ? 'Explore the map' : 'Back to my map'}</button>
       ${shared ? '<button class="jmake"><svg class="ic" viewBox="0 0 24 24"><use href="#i-upload"/></svg>Make your own</button>'
         : '<button class="jshare"><svg class="ic" viewBox="0 0 24 24"><use href="#i-link"/></svg>Share</button>'}</div>
-    ${shared ? '' : '<p class="jhint">The link holds your artists, the month you found each, their genres and links, and your name if you add it. Nothing is uploaded.</p>'}
+    ${shared ? '' : '<p class="jhint">Sharing saves this map online for a year, for anyone with the link: your artists, the month and first song for each, their genres and links, and your name if you add it.</p>'}
   </div>`;
 
 // ---------- the graph's state during the tour ----------
@@ -149,7 +149,7 @@ function stage(svg) {
 // ---------- the tour ----------
 let current = null;
 
-// opts: { share: () => Promise<link> } on your own map; { shared: true, make() } on a shared one
+// opts: { share: name => Promise<packed graph> } on your own map; { shared: true, make() } on a shared one
 export function openJourney(graph, threshold, view, opts = {}) {
   closeJourney();
   view.deselect();
@@ -241,16 +241,22 @@ export function openJourney(graph, threshold, view, opts = {}) {
     const done = fin.querySelector('.jdone'); done.onclick = closeJourney; done.focus();
     const make = fin.querySelector('.jmake'); if (make) make.onclick = () => { closeJourney(); opts.make(); };
     const share = fin.querySelector('.jshare');
-    if (share) { // packed ahead, so the click can copy at once (Safari only lets a click write the clipboard straight away)
-      let url;
-      const pack = () => { const by = myName; url = null; opts.share(by).then(l => { if (by === myName) url = location.origin + location.pathname + l; }).catch(() => { share.disabled = true; }); };
+    if (share) { // packed ahead; nothing is uploaded until the click
+      let packed, link, saved; // link: the address of `saved`, once it's known
+      const pack = () => { const by = myName; packed = null; opts.share(by).then(p => { if (by === myName) packed = p; }).catch(() => { share.disabled = true; }); };
       pack();
       fin.querySelector('.jname').oninput = ev => { myName = cleanName(ev.target.value); fin.querySelector('.jkick').textContent = kicker(false, myName); pack(); };
       share.onclick = async () => {
-        if (!url) return;
+        if (!packed) return;
+        if (saved !== packed) { saved = packed; link = saveShare(packed).then(path => location.origin + path); }
         const say = t => { share.lastChild.textContent = t; setTimeout(() => { share.lastChild.textContent = 'Share'; }, 2500); };
-        if (navigator.share && matchMedia('(hover: none)').matches) { try { await navigator.share({ title: myName ? `${myName}'s music journey` : 'My music journey', url }); } catch {} return; }
-        try { await navigator.clipboard.writeText(url); say('Link copied'); } catch { prompt('Copy this link', url); }
+        if (navigator.share && matchMedia('(hover: none)').matches) {
+          const title = myName ? `${myName}'s music journey` : 'My music journey', url = await link;
+          try { await navigator.share({ title, url }); } catch (err) { if (err.name === 'NotAllowedError') say('Link ready, tap again'); } // saving took longer than a tap counts for
+          return;
+        }
+        // Safari only lets a click write the clipboard straight away, so it gets the promise of a link
+        try { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': link.then(l => new Blob([l], { type: 'text/plain' })) })]); say('Link copied'); } catch { prompt('Copy this link', await link); }
       };
     }
   };

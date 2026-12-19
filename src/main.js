@@ -7,7 +7,7 @@ import { demoData, addDemoCovers } from './demo.js';
 import { fetchCovers } from './covers.js';
 import { unzip } from './unzip.js';
 import { openJourney } from './journey.js';
-import { packShare, unpackShare } from './share.js';
+import { loadShare, packShare, unpackShare } from './share.js';
 
 const $ = id => document.getElementById(id);
 const els = {
@@ -105,7 +105,7 @@ els.empty.addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; els
 function show(graph, label, note = '', mode = {}) {
   if (!mode.live) { current?.client.stop(); current = null; }
   const layout = layoutGraph(graph);
-  if (!mode.shared && location.hash) history.replaceState(null, '', location.pathname + location.search); // a map of your own: the share link is done with
+  if (!mode.shared) history.replaceState(null, '', '/' + location.search); // a map of your own: the share link is done with
   view?.destroy();
   progress();
   setReady(false); // the New map dialog starts over
@@ -253,13 +253,13 @@ els.home.addEventListener('click', () => view?.home());
 els.zoomIn.addEventListener('click', () => view?.zoomBy(1.5));
 els.zoomOut.addEventListener('click', () => view?.zoomBy(1 / 1.5));
 slid();
-if (!location.hash.startsWith('#j1.')) setLanding(true); // a share link opens straight onto its map
+if (!location.hash.startsWith('#j1.') && !location.pathname.startsWith('/s/')) setLanding(true); // a share link opens straight onto its map
 
-// a share link (#j1.…): someone's journey, packed into the link. It opens on a title card over their map; Play runs
+// a share link (/s/<id>, or #j1.… with the journey in the link itself): someone's journey. It opens on a title card over their map; Play runs
 // the Journey, which ends on the map; "Make your own" opens the landing
 async function openShared() {
   let g;
-  try { g = await unpackShare(location.hash); } catch (err) { setLanding(true); status(err.message, 'error'); return; }
+  try { g = await unpackShare(await loadShare(location)); } catch (err) { setLanding(true); status(err.message, 'error'); return; }
   if (!g) return;
   els.slider.value = g.threshold; slid();
   show(g, g.by ? `${g.by}'s journey` : 'Shared journey', '', { shared: true });
