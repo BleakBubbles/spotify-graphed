@@ -122,6 +122,15 @@ const { fetchCovers } = await import('../src/covers.js');
   assert.deepEqual([...out.keys()], names); assert.equal(out.unmatched, 1); assert.equal(out.get('Band 3').key, null);
   assert.equal(out.get('Band 11').listeners, 111); assert.ok(out.get('Band 11').similar.has('like-' + ids[11]));
   assert.ok(out.get('Band 5').image); assert.ok(early > 0, 'similar artists start before every name is matched');
+  // popular artists' lists come from the saved file, so only the others are asked for
+  const online = globalThis.fetch, asked = [], slow = [];
+  globalThis.fetch = async (url, init) => url === '/similar.json' ? J({ ids: [ids[0], ids[1], 'x'], lists: [[1, 1000, 2, 250], [0, 500]] }) : (String(url).includes('similar-artists') && asked.push(url), online(url, init));
+  const c = client(); c.savedUrl = '/similar.json';
+  const some = await enrichArtists(c, names.map(name => ({ name })), { onSimilar: (i, n, left) => slow.push(left) });
+  assert.deepEqual([...some.get('Band 0').similar], [[ids[1], 1], ['x', 0.25]]); assert.equal(some.get('Band 1').similar.get(ids[0]), 0.5);
+  assert.equal(asked.length, 9, 'not the two saved ones, nor the unmatched one'); assert.equal(slow.at(-1), 0);
+  assert.ok(some.get('Band 11').similar.has('like-' + ids[11]));
+  globalThis.fetch = online;
   offline = true; await assert.rejects(enrichArtists(client(), names.map(name => ({ name }))), /couldn't reach/);
   globalThis.fetch = realFetch;
   console.log('whole lookup ok');

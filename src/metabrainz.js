@@ -59,8 +59,11 @@ export class MetaBrainz {
    * fanartKey:   fanart.tv key used straight from the browser (local dev only: it ends up in the JS).
    * fanartProxy: URL prefix of the key-holding proxy, e.g. '/api/fanart/'. Used when there's no key.
    * With neither, portraits come from Wikidata only.
+   * saved:       URL of the popular artists' similar lists (scripts/similar.mjs), so only the others are asked for one by one.
    */
-  constructor({ fanartKey = '', fanartProxy = '' } = {}) {
+  constructor({ fanartKey = '', fanartProxy = '', saved = '' } = {}) {
+    this.saved = new Map(); // mbid -> flat list, see loadSaved()
+    this.savedUrl = saved;
     this.failed = 0; // lookups that got no answer (busy or offline): not cached, retried next build
     this.uncounted = 0; // artists whose listener counts got no usable answer (busy, offline or a bot check page)
     this.found = new Map(); // matches by cache key
@@ -128,8 +131,19 @@ export class MetaBrainz {
     return this.keep(artist, best);
   }
 
+  /** Fetches the popular artists' lists; without them every list is asked for. */
+  async loadSaved() {
+    if (!this.savedUrl) return;
+    try {
+      const { ids, lists } = await (await fetch(this.savedUrl)).json();
+      this.saved = new Map(lists.map((l, i) => [ids[i], l])); this.savedIds = ids;
+    } catch {}
+  }
+
   /** -> [[mbid, score 0..1], ...]  (scores scaled so the most similar artist = 1) */
   async similar(mbid) {
+    const flat = this.saved.get(mbid), known = [];
+    if (flat) { for (let i = 0; i < flat.length; i += 2) known.push([this.savedIds[flat[i]], flat[i + 1] / 1000]); return known; }
     const key = 'sim:' + mbid;
     const hit = cacheGet(key);
     if (hit) return hit;
@@ -241,11 +255,13 @@ export async function enrichArtists(client, artists, { onMatch = () => {}, onRea
     if (done < artists.length) onReady(out);
   });
   ready.catch(() => {}); // awaited below; an error from the loop may come first
+  await client.loadSaved();
+  const slow = a => { const key = out.get(a.name)?.key; return key !== null && !client.saved.has(key); }; // its list takes a request, as far as we know yet
   for (const [i, a] of artists.entries()) {
     const info = await lookups[i];
     const sim = info ? await client.similar(info.mbid) : [];
     out.get(a.name).similar = new Map(sim);
-    onSimilar(++done, artists.length);
+    onSimilar(++done, artists.length, artists.slice(i + 1).filter(slow).length);
   }
   await ready;
   const imgs = await portraits;

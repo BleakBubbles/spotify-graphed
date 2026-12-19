@@ -181,7 +181,7 @@ els.build.addEventListener('click', async () => {
     if (!plays.length) throw new Error('No music plays of 30 s or longer found in those files');
     const artists = selectArtists(buildArtists(plays));
     // fanart.tv portraits: a key from .env.local in dev, else the Cloudflare proxy in production builds
-    const client = new MetaBrainz({ fanartKey: import.meta.env.VITE_FANART_KEY, fanartProxy: import.meta.env.PROD ? '/api/fanart/' : '' });
+    const client = new MetaBrainz({ fanartKey: import.meta.env.VITE_FANART_KEY, fanartProxy: import.meta.env.PROD ? '/api/fanart/' : '', saved: '/similar.json' });
     current?.client.stop();
     build = current = { client };
     status('');
@@ -203,9 +203,9 @@ els.build.addEventListener('click', async () => {
         count = show(graph, label, '', { live: true });
         timer = setInterval(fill, 1000);
       },
-      onSimilar: (i, n) => {
-        const left = Math.ceil((n - i) * secondsPerArtist / 60);
-        if (on() && graph) status(`Adding links ${i}/${n}${n - i ? ` · up to ${left} min left` : ''}`, 'busy');
+      onSimilar: (i, n, slow) => {
+        const left = Math.ceil(slow * secondsPerArtist / 60);
+        if (on() && graph) status(`Adding links ${i}/${n}${slow ? ` · up to ${left} min left` : ''}`, 'busy');
       },
     });
     if (!on()) return;

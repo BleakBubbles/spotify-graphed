@@ -20,6 +20,7 @@ To run it all locally, with made-up storage: `npm run build`, then `npx wrangler
 | `src/parse.js` | Reads both export formats, drops plays under 30 s (skips), builds per-artist stats: first listen, first song, all play times, per-song and per-album stats |
 | `src/covers.js` | Album covers via Spotify oEmbed (no key), cached |
 | `src/metabrainz.js` | Data source (no key needed): MusicBrainz search for MBID and genre tags, ListenBrainz Labs similar artists, ListenBrainz popularity for listener counts, Wikidata for artist portraits (Wikimedia Commons photos), then fanart.tv for the rest if you set a key. Rate-limited and cached |
+| `public/similar.json` | ListenBrainz's similar-artists lists for about 1,500 popular artists, so only the others are asked for one a second. `npm run similar` (`scripts/similar.mjs`) collects them again; do that every few months |
 | `src/lastfm.js` | Drop-in alternative source, not used. Needs a key from a Last.fm Pro account since Dec 1, 2026. Swap the import in `main.js` to use it |
 | `src/names.js` | Name normalization and junk-tag list |
 | `src/graph.js` | Builds links and their weights. All tunables are in `PARAMS` |
