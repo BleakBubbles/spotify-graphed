@@ -161,6 +161,13 @@ addEventListener('click', ev => {
 });
 els.newGraph.addEventListener('click', () => setLanding(true));
 els.closeLanding.addEventListener('click', () => setLanding(false));
+// the landing's light follows the cursor; a finger has none
+els.empty.addEventListener('pointermove', ev => {
+  if (ev.pointerType === 'touch') return;
+  els.empty.classList.add('lit');
+  els.empty.style.setProperty('--lx', ev.clientX + 'px'); els.empty.style.setProperty('--ly', ev.clientY + 'px');
+});
+els.empty.addEventListener('pointerleave', () => els.empty.classList.remove('lit'));
 els.empty.addEventListener('click', ev => { if (ev.target === els.empty && view) setLanding(false); }); // the dialog's backdrop
 addEventListener('keydown', ev => { if (ev.key === 'Escape' && !els.empty.hidden && view && !document.getElementById('journey')) setLanding(false); });
 

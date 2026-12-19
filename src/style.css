@@ -215,11 +215,20 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 .has-graph #close-landing{display:grid}
 #empty{display:flex;flex-direction:column;padding:clamp(24px,5vw,64px);scrollbar-gutter:stable} /* a scrollbar appearing when the help opens mustn't shift the page sideways */
 /* a faint grid like the map's, drifting one cell every 8 s (on the compositor); a vignette fades it towards the edges */
-#empty::before{content:'';position:fixed;inset:-64px;z-index:-1;pointer-events:none;animation:ldrift 8s linear infinite;
+#empty::before{content:'';position:fixed;inset:-64px;z-index:-2;pointer-events:none;animation:ldrift 8s linear infinite;
   background:linear-gradient(#ffffff26 1px,transparent 1px) 0 0/64px 64px,linear-gradient(90deg,#ffffff26 1px,transparent 1px) 0 0/64px 64px}
-#empty::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 20%,var(--bg) 85%)}
+#empty::after{content:'';position:fixed;inset:0;z-index:-2;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 20%,var(--bg) 85%)}
 @keyframes ldrift{to{transform:translate(64px,64px)}}
-@media (prefers-reduced-motion:reduce){#empty::before{animation:none}}
+/* a soft light at the cursor: a faint glow, and the same grid again, brighter, seen only through the glow's circle, which
+   fades along a bell curve so it has no edge. The circle follows the cursor and its grid moves back by as much, so the lines stay put; only transforms change */
+.llight{--fade:radial-gradient(closest-side,rgb(0 0 0/1) 0%,rgb(0 0 0/0.956) 10%,rgb(0 0 0/0.833) 20%,rgb(0 0 0/0.663) 30%,rgb(0 0 0/0.481) 40%,rgb(0 0 0/0.317) 50%,rgb(0 0 0/0.189) 60%,rgb(0 0 0/0.1) 70%,rgb(0 0 0/0.046) 80%,rgb(0 0 0/0.015) 90%,rgb(0 0 0/0) 100%);position:fixed;left:-480px;top:-480px;width:960px;height:960px;z-index:-1;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .4s;
+  transform:translate(var(--lx,0px),var(--ly,0px));background:#ffffff08;-webkit-mask:var(--fade);mask:var(--fade)}
+.lit .llight{opacity:1}
+.dragging .llight{opacity:0}
+.llight i{position:absolute;left:480px;top:480px;width:100vw;height:100vh;transform:translate(calc(var(--lx,0px)*-1),calc(var(--ly,0px)*-1))}
+.llight i::before{content:'';position:absolute;inset:-64px;animation:ldrift 8s linear infinite;
+  background:linear-gradient(#ffffff38 1px,transparent 1px) 0 0/64px 64px,linear-gradient(90deg,#ffffff38 1px,transparent 1px) 0 0/64px 64px}
+@media (prefers-reduced-motion:reduce){#empty::before,.llight i::before{animation:none}}
 /* only the headline and buttons are centred; the rows above and below don't count, so the help opens without moving anything */
 .landing{flex:1;max-width:760px;width:100%;margin:0 auto;text-align:center;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr)}
 .labove{align-self:end;display:flex;justify-content:center;padding-bottom:22px}
@@ -286,7 +295,7 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 /* over a graph the landing is a small "New map" dialog: the pitch goes, the map stays visible behind */
 .ltitle{display:none;margin:0;font-size:24px;font-weight:900;letter-spacing:-.02em}
 .has-graph #empty{background:#000b}
-.has-graph #empty::before,.has-graph #empty::after,.has-graph :is(.labove,.landing h1,.lfoot){display:none}
+.has-graph #empty::before,.has-graph #empty::after,.has-graph :is(.llight,.labove,.landing h1,.lfoot){display:none}
 .has-graph .landing{flex:none;margin:max(48px,calc(50vh - 170px)) auto 48px;position:relative;display:flex;flex-direction:column;align-items:center;gap:18px;width:min(440px,100%);
   background:var(--panel);border-radius:12px;padding:28px 24px 22px;box-shadow:0 16px 48px #000}
 .has-graph .ltitle{display:block}
