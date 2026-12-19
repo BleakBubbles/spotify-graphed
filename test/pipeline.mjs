@@ -153,24 +153,16 @@ import { redundantLinks } from '../src/graph.js';
 }
 
 // journey: the story in first-listen order, and steps grouped by density
-import { buildJourney, chunkSteps, JOURNEY, niche, genres } from '../src/journey.js';
+import { buildJourney, chunkSteps, JOURNEY, tiers } from '../src/journey.js';
 {
   layoutGraph(g); // the steps need positions
   const J = buildJourney(g, 0.25);
   assert.equal(J.steps.length, g.nodes.length);
   assert.ok(J.steps.every((s, i) => !i || J.steps[i - 1].n.first <= s.n.first));
-  { // the end's observations: how niche you went (first vs last quarter of finds, by median listeners) and where you branched out
-    const A = (first, listeners, lane = 'pop') => ({ first, listeners, lane });
-    const fall = [...[90, 80, 70, 60].map((l, i) => A(i, l * 1000)), ...[9, 8, 7, 6].map((l, i) => A(10 + i, l * 100)), ...[5, 4, 3, 2].map((l, i) => A(20 + i, l * 100))];
-    assert.deepEqual(niche(fall), { from: 80000, to: 300, ratio: 80000 / 300 }); // quarters of 3: the middle 6 don't count
-    assert.equal(niche(fall.slice(0, 11)), null);                     // a quarter under NICHE_MIN: too few to say
-    assert.equal(niche(fall.map(n => ({ ...n, listeners: 1000 }))), null); // about the same: nothing to say
-    assert.ok(niche([...fall].reverse().map((n, i) => ({ ...n, first: i }))).to > 50000); // the other way: more mainstream
-    assert.equal(niche(fall.map(n => ({ ...n, listeners: 0 }))), null); // unknown counts are left out
-    assert.deepEqual(genres([A(1, 1, 'pop'), A(2, 1, 'other'), A(3, 1, 'jazz'), A(4, 1, 'pop'), A(5, 1, 'untagged'), A(6, 1, 'house')]),
-      { start: 'pop', count: 2, newest: 'house', since: 6 }); // the catch-alls aren't genres
-    assert.equal(genres([A(1, 1, 'pop'), A(2, 1, 'other')]), null);
-    console.log(`end observations ok: demo ${J.genres.start} + ${J.genres.count} genres, newest ${J.genres.newest}; finds ${Math.round(J.niche.ratio)}x ${J.niche.to < J.niche.from ? 'more niche' : 'more mainstream'}`);
+  { // the end's rarity tiles: every tier, most common first; unknown listener counts aren't counted
+    assert.deepEqual(tiers([{ rarity: 'epic' }, { rarity: null }, { rarity: 'common' }, { rarity: 'epic' }]),
+      [['common', 1], ['uncommon', 0], ['rare', 0], ['epic', 2], ['legendary', 0]]);
+    assert.equal(J.tiers.reduce((sum, [, n]) => sum + n, 0), g.nodes.filter(n => n.listeners > 0).length);
   }
   { // artists hidden on the map ("All artists" off) are left out; nobody's story runs through them
     const lone = g.nodes.filter(n => !g.edges.some(e => e.weight >= 0.7 && (e.source === n.id || e.target === n.id)));

@@ -15,8 +15,7 @@ export const JOURNEY = {
   DRAW: 900,       // ms a link takes to draw on
   STAGGER: 450,    // ms between artists lighting up within a step
   REVEAL: { rare: 250, epic: 700, legendary: 1500 }, // extra ms after a frame reveal, so the grand ones aren't rushed
-  NICHE_MIN: 3,    // the end's "how niche you went" compares your first and last quarter of finds, each at least this many
-  NICHE_RATIO: 1.5, // ...and only says something when their median listener counts differ by at least this much
+  SETTLE: 1500,    // ms after a step's last artist starts before its animations are all done and, paused, the map can be moved
   // zoom caps, as the smallest portrait on screen (px), from the screen size; tune through use.
   // minPortrait: how far out the camera may go to show where links start (885×936 fits starting points 3 lanes up);
   // past it a starting point gets a pin at the screen's edge instead. stepPortrait: stricter, for how many new
@@ -42,27 +41,11 @@ export function buildJourney(graph, threshold, skip = new Set()) {
     return { n, i, from: inn ? byId.get(inn.source) : null };
   });
   const rarest = nodes.filter(n => n.listeners > 0).sort((a, b) => a.listeners - b.listeners)[0];
-  return { steps, rarest, niche: niche(nodes), genres: genres(nodes), first: nodes[0], last: nodes.at(-1) };
+  return { steps, rarest, tiers: tiers(nodes), first: nodes[0], last: nodes.at(-1) };
 }
 
-// how niche you went: the median listener count of your first quarter of finds against your last quarter's (only
-// artists with a known count). null when there are too few, or they're about the same
-export function niche(nodes) {
-  const known = nodes.filter(n => n.listeners > 0), q = Math.floor(known.length / 4);
-  if (q < JOURNEY.NICHE_MIN) return null;
-  const median = a => { const s = a.map(n => n.listeners).sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
-  const from = median(known.slice(0, q)), to = median(known.slice(-q)), ratio = Math.max(from, to) / Math.min(from, to);
-  return ratio >= JOURNEY.NICHE_RATIO ? { from, to, ratio } : null;
-}
-
-// where you branched out: the genre lanes in the order you first heard them (the catch-alls "other" and
-// "untagged" aren't genres). null with fewer than two
-export function genres(nodes) {
-  const first = new Map();
-  for (const n of nodes) if (n.lane && n.lane !== 'other' && n.lane !== 'untagged' && !first.has(n.lane)) first.set(n.lane, n.first);
-  const order = [...first].sort((a, b) => a[1] - b[1]);
-  return order.length < 2 ? null : { start: order[0][0], count: order.length - 1, newest: order.at(-1)[0], since: order.at(-1)[1] };
-}
+// how many artists of each rarity, most common first. Artists with no known listener count have no tier and aren't counted
+export const tiers = nodes => Object.keys(RANK).map(t => [t, nodes.filter(n => n.rarity === t).length]);
 
 // a step grows until its new artists would no longer fit on screen at the step zoom cap (in the half of the screen
 // left above a tall caption), the next artist is more than GAP_DAYS later, or it has MAX_N artists
@@ -93,18 +76,18 @@ function card(n, size) {
 }
 const chip = n => (RANK[n.rarity] ?? 0) >= 1 ? `<span class="jtier" style="--metal:${STYLE.FRAMES[n.rarity].metal[1]};--ink:${STYLE.FRAMES[n.rarity].metal[2]}">${n.rarity}</span>` : '';
 const span = J => { const m = Math.round((J.last.first - J.first.first) / (30.44 * 864e5)); return m >= 24 ? `${Math.round(m / 12)} years` : `${m} months`; };
-const upper1 = s => s[0].toUpperCase() + s.slice(1);
-const round2 = n => { const p = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); return Math.round(n / p) * p; }; // two significant figures
-const times = r => `${r >= 10 ? Math.round(r) : r.toFixed(1).replace(/\.0$/, '')}×`;
-const icon = id => `<span class="jicon"><svg class="ic" viewBox="0 0 24 24"><use href="#i-${id}"/></svg></span>`; // a tile the size of the rarest find's card
+// one framed tile per rarity, its count inside, framed like the artists on the map
+const tile = ([t, n]) => {
+  const T = STYLE.FRAMES[t];
+  return `<li class="${n ? '' : 'none'}"${T ? ` style="--metal:${T.metal[1]};--bw:${Math.max(2, T.w * 0.75)}px"` : ''}><b>${n}</b>${t[0].toUpperCase() + t.slice(1)}</li>`;
+};
 // a shared journey is someone else's: the same facts, without "you". by: the sharer's name, if given
 const kicker = (shared, by) => by ? `${by}'s journey` : shared ? 'A music journey' : 'Your journey';
 const summary = (J, shared, by) => `<div class="jsum">
     <div class="jkick">${esc(kicker(shared, by))}</div>
     <h2>${J.steps.length} artists in ${span(J)}.</h2>
-    ${J.genres ? `<div class="jrow">${icon('split')}<p>${shared ? 'Started' : 'You started'} in <b>${esc(upper1(J.genres.start))}</b> and branched into ${J.genres.count} more genre${J.genres.count > 1 ? 's' : ''}. Newest: <b>${esc(upper1(J.genres.newest))}</b>, ${new Date(J.genres.since).getUTCFullYear()}.</p></div>` : ''}
-    ${J.niche ? `<div class="jrow">${icon(J.niche.to < J.niche.from ? 'down' : 'up')}<p>${shared ? 'The finds' : 'Your finds'} got <b>${times(J.niche.ratio)} more ${J.niche.to < J.niche.from ? 'niche' : 'mainstream'}</b>: from about ${fmtN(round2(J.niche.from))} listeners to ${fmtN(round2(J.niche.to))}.</p></div>` : ''}
-    ${J.rarest ? `<div class="jrow">${card(J.rarest, 72)}<p>${shared ? 'Rarest' : 'Your rarest'} find: <b>${esc(J.rarest.name)}</b>, ${fmtN(J.rarest.listeners)} listeners.</p></div>` : ''}
+    ${J.rarest ? `<ul class="jtiers">${J.tiers.map(tile).join('')}</ul>` : ''}
+    ${J.rarest ? `<div class="jrow">${card(J.rarest, 72)}<p>${shared ? 'Rarest' : 'Your rarest'} find: <b>${esc(J.rarest.name)}</b></p></div>` : ''}
     ${shared ? '' : `<input type="text" class="jname" maxlength="${SHARE.MAX_NAME}" placeholder="Your name (optional)" aria-label="Your name, added to the link (optional)" autocomplete="off" spellcheck="false" value="${esc(by)}">`}
     <div class="jacts"><button class="primary jdone"><svg class="ic" viewBox="0 0 24 24"><use href="#i-map"/></svg>${shared ? 'Explore the map' : 'Back to my map'}</button>
       ${shared ? '<button class="jmake"><svg class="ic" viewBox="0 0 24 24"><use href="#i-upload"/></svg>Make your own</button>'
@@ -156,7 +139,7 @@ function stage(svg) {
     },
     instant(fn) { svg.classList.add('instant'); fn(); void svg.getBBox(); svg.classList.remove('instant'); },
     stop() {
-      svg.classList.remove('tour', 'reveal-frames', 'instant');
+      svg.classList.remove('tour', 'reveal-frames', 'instant', 'explore');
       svg.querySelectorAll('.pulse').forEach(p => p.remove());
       svg.querySelectorAll(CLASSES.map(c => '.' + c).join(',')).forEach(g => g.classList.remove(...CLASSES));
     },
@@ -175,11 +158,17 @@ export function openJourney(graph, threshold, view, opts = {}) {
   root.innerHTML = `<button class="jclose" title="Close (Esc)" aria-label="Close the journey">×</button><div class="jpins"></div>
     <div class="jtime" aria-live="polite"></div>
     <div class="jcap"><p class="jnote"></p><ul class="jlist" aria-live="polite"></ul></div>
-    <div class="jctl"><button class="jprev" aria-label="Previous step"><svg class="ic" viewBox="0 0 24 24"><use href="#i-prev"/></svg></button><button class="jplay" aria-label="Pause"><svg class="ic" viewBox="0 0 24 24"><use href="#i-pause"/></svg></button><button class="jnext" aria-label="Next step"><svg class="ic" viewBox="0 0 24 24"><use href="#i-next"/></svg></button><span class="jpos"></span></div>`;
+    <div class="jctl"><div class="jbar"><div class="sl"><input type="range" min="0" step="1" value="0" aria-label="Place in the journey"></div><div class="jyears" aria-hidden="true"></div></div>
+      <button class="jprev" aria-label="Previous step"><svg class="ic" viewBox="0 0 24 24"><use href="#i-prev"/></svg></button><button class="jplay" aria-label="Pause"><svg class="ic" viewBox="0 0 24 24"><use href="#i-pause"/></svg></button><button class="jnext" aria-label="Next step"><svg class="ic" viewBox="0 0 24 24"><use href="#i-next"/></svg></button></div>`;
   document.body.classList.add('cinema');
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
   const S = stage(view.svg), cap = root.querySelector('.jcap'), pins = root.querySelector('.jpins'), time = root.querySelector('.jtime');
-  let steps, i = -1, playing = true, token = 0, timer;
+  let steps, i = -1, playing = true, token = 0, timer, settled = false;
+  // at rest (paused, or on the end screen, with every animation done) the map can be panned and zoomed; nothing on
+  // it can be opened, and artists not reached yet are hidden, so wandering ahead gives nothing away
+  const rest = () => view.svg.classList.toggle('explore', settled && (!playing || i === steps.length));
+  const unpin = () => requestAnimationFrame(() => { if (view.svg.classList.contains('explore') && view.cam().t !== pinnedAt) pins.innerHTML = ''; }); // the pins point from where the camera stopped
+  let pinnedAt;
 
   // "September 2019"; "Sep – Nov 2019" within a year; "Nov 2019 – Feb 2020" across one
   const fmtRange = st => {
@@ -187,6 +176,33 @@ export function openJourney(graph, threshold, view, opts = {}) {
     if (fmtMonth(a) === fmtMonth(b)) return fmtMonth(a);
     return a.getUTCFullYear() === b.getUTCFullYear() ? `${mon(a)} – ${mon(b)} ${b.getUTCFullYear()}` : `${mon(a)} ${a.getUTCFullYear()} – ${mon(b)} ${b.getUTCFullYear()}`;
   };
+  // the progress bar: one notch per step, the last one the end screen. Hovering or dragging shows the step's date in
+  // place of the current one; the tour only moves on release
+  const bar = root.querySelector('.jbar input');
+  let when = '', held = false;
+  const say = (text = when) => { time.textContent = text; time.classList.toggle('peek', text !== when); };
+  const mark = () => { bar.value = i; bar.style.setProperty('--p', i / steps.length); bar.setAttribute('aria-valuetext', i < steps.length ? `Step ${i + 1} of ${steps.length}, ${when}` : 'The end'); say(); };
+  const setUpBar = () => {
+    bar.max = steps.length;
+    const years = root.querySelector('.jyears'), W = years.clientWidth, year = st => new Date(st[0].n.first).getUTCFullYear();
+    let last = -Infinity; // where the last label is; one too close to it is left out
+    years.innerHTML = steps.map((st, k) => {
+      const x = k / steps.length * W;
+      if (k && year(st) === year(steps[k - 1]) || x - last < 36) return '';
+      last = x;
+      return `<span style="left:${x / W * 100}%">${year(st)}</span>`;
+    }).join('');
+  };
+  bar.onpointermove = ev => {
+    if (!steps) return;
+    const { left, width } = bar.getBoundingClientRect(), k = Math.round(Math.max(0, Math.min(1, (ev.clientX - left - 6) / (width - 12))) * steps.length); // 6: half the handle
+    say(k < steps.length ? fmtRange(steps[k]) : 'The end');
+  };
+  bar.onpointerleave = () => { if (!held) say(); };
+  bar.oninput = () => bar.style.setProperty('--p', bar.value / bar.max);
+  bar.onpointerdown = ev => { if (steps) { held = true; bar.setPointerCapture(ev.pointerId); clearTimeout(timer); bar.onpointermove(ev); } }; // captured: a drag may leave the bar
+  bar.onpointerup = bar.onpointercancel = () => { if (held) { held = false; go(+bar.value); } };
+  bar.onchange = () => { if (!held && steps && +bar.value !== i) go(+bar.value); }; // Home, End, Page Up and Down
   // a legendary find: a quick round flash and a ring of sparks from the card as its frame lands. Plain divs on
   // CSS animations, a dozen of them, removed after a second
   const burst = n => { // where the camera puts the card (the frame itself is mid-animation, scaled up)
@@ -201,7 +217,7 @@ export function openJourney(graph, threshold, view, opts = {}) {
   // a starting point the camera couldn't fit: a pin where the line from the frame's centre to it leaves the frame
   const pinOffscreen = (st, bottom) => {
     const { t, W, P } = view.cam(), m = 44, cx = W / 2, cy = bottom / 2, seen = new Set();
-    pins.innerHTML = '';
+    pins.innerHTML = ''; pinnedAt = t;
     for (const s of st) for (const src of srcsOf(s)) {
       const [x, y] = t.apply([src.x, src.y]), r = P * t.k / 2;
       if (seen.has(src.id) || (x > -r && x < W + r && y > -r && y < bottom + r)) continue;
@@ -215,13 +231,13 @@ export function openJourney(graph, threshold, view, opts = {}) {
   // the ending: zoom out to the whole lit map, with the summary beside it
   const finale = async my => {
     setAll(steps.length); S.sources(null); S.lanes(null); cap.hidden = true; pins.innerHTML = '';
-    time.textContent = fmtRange([J.steps[0], J.steps.at(-1)]);
+    when = fmtRange([J.steps[0], J.steps.at(-1)]); mark();
     // the summary is laid out first, so the map can fit beside it (or below), clear of the close button and the time
     const fin = root.appendChild(Object.assign(document.createElement('div'), { className: 'jfin wait', innerHTML: summary(J, opts.shared, opts.shared ? opts.by : myName) }));
     const right = fin.offsetLeft + fin.offsetWidth, under = fin.offsetTop + fin.offsetHeight, low = time.offsetTop;
     await view.fitAnimated(2200, [[right, 0, innerWidth - 64, low], [0, under, innerWidth, low]]);
     if (my !== token) return;
-    fin.classList.remove('wait');
+    fin.classList.remove('wait'); settled = true; rest();
     const done = fin.querySelector('.jdone'); done.onclick = closeJourney; done.focus();
     const make = fin.querySelector('.jmake'); if (make) make.onclick = () => { closeJourney(); opts.make(); };
     const share = fin.querySelector('.jshare');
@@ -239,18 +255,17 @@ export function openJourney(graph, threshold, view, opts = {}) {
     }
   };
   const go = async k => {
-    if (!steps) steps = chunkSteps(J.steps, view.cam());
-    const my = ++token; clearTimeout(timer);
+    if (!steps) { steps = chunkSteps(J.steps, view.cam()); setUpBar(); }
+    const my = ++token; clearTimeout(timer); settled = false; rest();
     root.querySelector('.jfin')?.remove();
     if (k >= steps.length) { i = steps.length; return finale(my); }
     i = Math.max(0, k);
     const st = steps[i];
     setAll(i); S.sources(null); S.lanes(new Set(st.map(s => s.n.lane))); // everything before this step lit, everything from it on dark
     pins.innerHTML = '';
-    root.querySelector('.jpos').textContent = `${i + 1} / ${steps.length}`;
     // the time and the transitions show at once and stay; the caption is laid out first so the camera knows how
     // much screen is left above it. Commentary (the way in, the rarest find) is apart from the list
-    time.textContent = fmtRange(st);
+    when = fmtRange(st); mark();
     const lead = [...st].sort((a, b) => (RANK[b.n.rarity] ?? -1) - (RANK[a.n.rarity] ?? -1))[0];
     const list = cap.querySelector('.jlist');
     list.innerHTML = st.map(s => transition(s, srcsOf(s))).join(''); list.scrollTop = 0;
@@ -287,11 +302,13 @@ export function openJourney(graph, threshold, view, opts = {}) {
       }, S.into.get(s.n.id)?.length ? JOURNEY.DRAW : 0);
       await sleep(JOURNEY.STAGGER + (S.frames ? JOURNEY.REVEAL[s.n.rarity] ?? 0 : 0)); if (my !== token) return;
     }
-    if (playing) timer = setTimeout(() => go(i + 1), JOURNEY.HOLD);
+    if (playing && !held) timer = setTimeout(() => go(i + 1), JOURNEY.HOLD);
+    await sleep(JOURNEY.SETTLE); if (my !== token) return;
+    settled = true; rest();
   };
 
   const play = root.querySelector('.jplay');
-  play.onclick = () => { playing = !playing; play.setAttribute('aria-label', playing ? 'Pause' : 'Play'); play.querySelector('use').setAttribute('href', playing ? '#i-pause' : '#i-play'); if (playing) go(i + 1); else clearTimeout(timer); };
+  play.onclick = () => { playing = !playing; play.setAttribute('aria-label', playing ? 'Pause' : 'Play'); play.querySelector('use').setAttribute('href', playing ? '#i-pause' : '#i-play'); if (playing) go(i + 1); else { clearTimeout(timer); rest(); } };
   root.querySelector('.jprev').onclick = () => go(i - 1);
   root.querySelector('.jnext').onclick = () => go(i + 1);
   root.querySelector('.jclose').onclick = closeJourney;
@@ -301,10 +318,12 @@ export function openJourney(graph, threshold, view, opts = {}) {
     if (act) { ev.preventDefault(); ev.stopImmediatePropagation(); act(); }
   };
   window.addEventListener('keydown', onKey, true);
+  for (const ev of ['wheel', 'pointermove']) window.addEventListener(ev, unpin, true); // capture: d3.zoom stops wheel events
   sleep(400).then(() => token === 0 && go(0)); // let the controls go and fullscreen settle before framing
   current = () => {
     clearTimeout(timer); token++; S.stop(); root.remove();
     window.removeEventListener('keydown', onKey, true);
+    for (const ev of ['wheel', 'pointermove']) window.removeEventListener(ev, unpin, true);
     document.body.classList.remove('cinema');
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   };

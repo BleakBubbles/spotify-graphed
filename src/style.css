@@ -101,7 +101,9 @@ main{position:relative;overflow:hidden}
 #graph:active{cursor:grabbing}
 .gridline{fill:none;stroke:#ffffff1a}
 .lane-labels text{fill:var(--muted);font-size:13px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;dominant-baseline:middle;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
-.axis text{fill:var(--muted);font:700 12px "DM Sans",sans-serif}.axis path,.axis line{stroke:var(--line)}
+.axis text{fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round;font:700 12px "DM Sans",sans-serif}.axis path,.axis line{stroke:var(--line)}
+.axis .tick:is(.year,.named) text{fill:var(--ink)}
+.axis .year text{font-size:16px;font-weight:900}.axis .year line{stroke:var(--ink)}
 /* links dim at once, with no fade: fading them all dropped a third of Firefox's frames as an artist opened */
 .edge.new{animation:edge-in .6s ease-out} /* a link that just came in, while the map fills in */
 @keyframes edge-in{from{opacity:0}}
@@ -314,10 +316,11 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 /* always shown, clearly: the time (top left) and the step's transitions (bottom), at once and the whole step long.
    Commentary is its own line above the list. The caption is laid out before the camera moves, so the framing
    uses only the space above it */
-.jtime{position:absolute;left:50%;bottom:100px;transform:translateX(-50%);white-space:nowrap;font-size:26px;font-weight:900;letter-spacing:-.02em;line-height:1;
+.jtime{position:absolute;left:50%;bottom:136px;transform:translateX(-50%);white-space:nowrap;font-size:26px;font-weight:900;letter-spacing:-.02em;line-height:1;
   background:#121212e6;border-radius:500px;padding:7px 16px;box-shadow:0 12px 40px #000c} /* a fixed spot under the list (which grows upward) */
 .jtime:empty{display:none}
-.jcap{position:absolute;left:50%;bottom:148px;transform:translateX(-50%);width:min(620px,92vw);display:grid;gap:8px}
+.jtime.peek{color:#b3b3b3} /* the date under the pointer on the progress bar, not the one on screen */
+.jcap{position:absolute;left:50%;bottom:184px;transform:translateX(-50%);width:min(620px,92vw);display:grid;gap:8px}
 .jcap[hidden]{display:none}
 .jnote{margin:0;justify-self:center;max-width:100%;font-size:14px;color:#b3b3b3;background:#121212e6;border-radius:500px;padding:6px 14px}
 .jnote:empty{display:none}
@@ -335,13 +338,18 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 .jlist li{transition:opacity .3s;opacity:.4} /* rows wait slightly faded, readable, and come in one by one as their links draw */
 .jlist li.on{opacity:1}
 .jarr{color:var(--muted)}
-.jctl{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:#181818f2;border-radius:500px;padding:6px 10px}
+.jctl{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px;box-sizing:border-box;width:min(480px,92vw);background:#181818f2;border-radius:20px;padding:8px 18px 6px}
+/* the progress bar: the slider's look, a year under the step it starts at */
+.jbar{width:100%}
+.jbar input{touch-action:none}
+.jyears{position:relative;height:14px;margin:0 6px;font-size:11px;font-weight:700;line-height:14px;color:var(--muted)} /* 6px: half the slider's handle */
+.jyears span{position:absolute;transform:translateX(-50%)}
+.jyears span:first-child{transform:translateX(-6px)}
 .jctl button{min-height:0;padding:6px 14px}
 .jctl :is(.jprev,.jnext){width:36px;height:36px;padding:0;display:grid;place-items:center;border:0;color:var(--muted)} /* Spotify's skip buttons: grey, white on hover */
 .jctl :is(.jprev,.jnext):hover{color:var(--ink)}
 .jctl .jplay{width:36px;height:36px;padding:0;display:grid;place-items:center;border-radius:50%;background:#fff;color:#000} /* Spotify's play button */
 .jplay .ic{width:18px;height:18px}
-.jpos{white-space:nowrap;color:var(--muted);font-size:13px;font-weight:700;padding:0 6px}
 /* a starting point the camera couldn't fit, pinned at the screen's edge, its arrow pointing the way */
 .jpin{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;animation:jup .5s both}
 .jpin span{font-size:12px;font-weight:700;color:#ddd;max-width:110px;text-align:center;line-height:1.2}
@@ -352,10 +360,13 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 .jfin.wait{visibility:hidden;animation:none} /* laid out, shown once the map has zoomed out */
 .jsum{display:flex;flex-direction:column;gap:18px}
 .jsum h2{font-size:clamp(32px,5vw,52px);margin:0;line-height:1.05}
+/* how many artists of each rarity, in the tiers' frames */
+.jtiers{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;max-width:440px}
+.jtiers li{text-align:center;font-size:12px;font-weight:700;color:var(--muted)}
+.jtiers b{display:grid;place-items:center;aspect-ratio:1;box-sizing:border-box;margin-bottom:6px;background:#242424;border:var(--bw,0) solid var(--metal);font-size:26px;font-weight:900;color:var(--ink)}
+.jtiers .none{opacity:.4}
 .jrow{display:flex;gap:16px;align-items:center}
 .jrow p{margin:0;font-size:18px;color:#ddd}
-.jicon{flex:none;display:grid;place-items:center;width:72px;height:72px;background:#242424;color:var(--ink)}
-.jicon .ic{width:32px;height:32px}
 .jname[type=text]{width:100%;padding:10px 18px;font-size:16px} /* 16px: smaller makes iPhones zoom in on focus */
 .jacts{display:flex;gap:12px;flex-wrap:wrap;margin-top:4px}
 .jacts button{display:flex;gap:10px;align-items:center;padding:12px 28px 12px 22px;font-size:16px}
@@ -365,8 +376,9 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 @media (max-width:640px){ /* compact, so Share is on screen on small phones too */
   .jfin{left:12px;top:12px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:18px}
   .jsum{gap:14px}
+  .jtiers{gap:6px}.jtiers li{font-size:10.5px;letter-spacing:-.02em}.jtiers b{font-size:22px}
   .jrow{gap:12px}.jrow p{font-size:16px}
-  .jrow :is(.jicon,.jcard){width:52px;height:52px}
+  .jrow .jcard{width:52px;height:52px}
   .jfin .jacts{gap:8px}.jfin .jacts button{padding:12px 18px 12px 14px;font-size:15px;white-space:nowrap}
 }
 /* a share link opens on a title card over the sharer's map */
@@ -393,8 +405,11 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 /* the graph during the tour: dark until reached; lit artists stay at half strength (the trail), the current
    ones full, flashing as they light. Links draw on (dash offset), then a pulse runs along the current ones */
 svg.tour{pointer-events:none}
+svg.tour.explore{pointer-events:auto} /* at rest the map can be moved, but nothing on it opened */
+svg.tour.explore *{pointer-events:none!important}
 body:has(#journey) flooper-widget{display:none} /* the feedback button: no controls over the tour */
 svg.tour .node{opacity:.07;transition:opacity .6s}
+svg.tour.explore .node:not(.seen){opacity:0}
 svg.tour .node.seen{opacity:.5}
 svg.tour .node.src{opacity:.75} /* where the current step's links start: above the trail, below the step's own artists */
 svg.tour .node.now{opacity:1}

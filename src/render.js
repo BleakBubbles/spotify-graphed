@@ -637,10 +637,16 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     }
     if (card) panel.style.transform = `translate(${transform.applyX(card[0])}px,${transform.applyY(card[1])}px) scale(${transform.k})`;
     const vx = transform.rescaleX(layout.x);
+    // ticks spread over the stretch of time on screen, not the whole timeline (else a phone gets one tick in view)
+    const t = d3.scaleTime().domain([vx.invert(0), vx.invert(W)]).range([0, W]), count = Math.max(2, Math.floor(W / 110));
+    // years stand out from the months; the first label on screen always names its year, as January may be out of view
+    // (first clear of the left edge and the feedback button in that corner)
+    const ticks = t.ticks(count), plain = t.tickFormat(count), isYear = d => +d3.timeYear(d) === +d;
+    const first = ticks.find(d => t(d) >= 90), named = first && !isYear(first) ? first : null;
     gAxis.attr('transform', `translate(0,${H - 32})`)
-      // ticks spread over the stretch of time on screen, not the whole timeline (else a phone gets one tick in view)
-      .call(d3.axisBottom(d3.scaleTime().domain([vx.invert(0), vx.invert(W)]).range([0, W]))
-        .ticks(Math.max(2, Math.floor(W / 110))).tickSizeOuter(0));
+      .call(d3.axisBottom(t).tickValues(ticks).tickSizeOuter(0)
+        .tickFormat(d => +d !== +named ? plain(d) : d3.timeFormat(+d3.timeMonth(d) === +d ? '%b %Y' : '%b %-d, %Y')(d)))
+      .selectAll('.tick').classed('year', isYear).classed('named', d => +d === +named);
   }
 
 
