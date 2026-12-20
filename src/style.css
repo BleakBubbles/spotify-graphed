@@ -208,7 +208,7 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 #graph.still *,#details.still{transition:none!important} /* selecting a link happens at once */
 #details[hidden]{display:none}
 /* ---- the landing ---- */
-#empty{position:absolute;inset:0;overflow:auto;background:var(--bg);z-index:5}
+#empty{position:absolute;inset:0;overflow:auto;background:#000;z-index:5}
 #empty[hidden]{display:none}
 #close-landing{position:absolute;top:10px;right:10px;display:none}
 #close-landing::after{bottom:auto;top:50%;left:auto;right:calc(100% + 10px);transform:translateY(-50%)}
@@ -218,7 +218,7 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
    It leans towards the cursor (--lx, --ly from main.js) while its grid moves back by as much, so the lines stay put; only transforms change.
    The glow is fine noise, not a flat white, and nothing dark is painted over the page: both left visible rings in so faint a fade */
 .llight{position:fixed;inset:-25vh -25vw;z-index:-1;overflow:hidden;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .13 0 0 0 -.026'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23n)'/%3E%3C/svg%3E");
-  --fade:radial-gradient(closest-side,#000,#000000e0 20%,#0000008c 40%,#0000004d 55%,#0000001f 70%,#00000008 82%,transparent 95%);-webkit-mask:var(--fade);mask:var(--fade)}
+  --fade:radial-gradient(closest-side,#000,#000000e0 15%,#0000008c 30%,#0000004d 41%,#0000001f 52%,#00000008 61%,transparent 70%);-webkit-mask:var(--fade);mask:var(--fade)}
 .llight i{position:absolute;inset:0}
 .llight,.llight i{transform:translate(calc(var(--lx,0px)*var(--way,1)),calc(var(--ly,0px)*var(--way,1)));transition:transform .9s cubic-bezier(.2,.7,.2,1)}
 .llight i{--way:-1}
