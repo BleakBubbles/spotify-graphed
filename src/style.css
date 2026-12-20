@@ -220,7 +220,7 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 .llight{position:fixed;inset:-25vh -25vw;z-index:-1;overflow:hidden;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .13 0 0 0 -.026'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23n)'/%3E%3C/svg%3E");
   --fade:radial-gradient(closest-side,#000,#000000e0 15%,#0000008c 30%,#0000004d 41%,#0000001f 52%,#00000008 61%,transparent 70%);-webkit-mask:var(--fade);mask:var(--fade)}
 .llight i{position:absolute;inset:0}
-.llight,.llight i{transform:translate(calc(var(--lx,0px)*var(--way,1)),calc(var(--ly,0px)*var(--way,1)));transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+.llight,.llight i{transform:translate(calc(var(--lx,0px)*var(--way,1)),calc(var(--ly,0px)*var(--way,1)));transition:transform .6s cubic-bezier(.2,.7,.2,1)}
 .llight i{--way:-1}
 .llight i::before{content:'';position:absolute;inset:-64px;animation:ldrift 8s linear infinite;
   background:linear-gradient(#ffffff26 1px,transparent 1px) 0 0/64px 64px,linear-gradient(90deg,#ffffff26 1px,transparent 1px) 0 0/64px 64px}

@@ -161,9 +161,9 @@ addEventListener('click', ev => {
 });
 els.newGraph.addEventListener('click', () => setLanding(true));
 els.closeLanding.addEventListener('click', () => setLanding(false));
-// the landing's light leans towards the cursor, 30% of the way (style.css has room for 50%); touch leaves it centred
+// the landing's light leans towards the cursor, 45% of the way (style.css has room for 50%); touch leaves it centred
 const lean = (x, y) => { els.empty.style.setProperty('--lx', x + 'px'); els.empty.style.setProperty('--ly', y + 'px'); };
-els.empty.addEventListener('pointermove', ev => { if (ev.pointerType !== 'touch') lean((ev.clientX - innerWidth / 2) * .3, (ev.clientY - innerHeight / 2) * .3); });
+els.empty.addEventListener('pointermove', ev => { if (ev.pointerType !== 'touch') lean((ev.clientX - innerWidth / 2) * .45, (ev.clientY - innerHeight / 2) * .45); });
 els.empty.addEventListener('pointerleave', () => lean(0, 0));
 els.empty.addEventListener('click', ev => { if (ev.target === els.empty && view) setLanding(false); }); // the dialog's backdrop
 addEventListener('keydown', ev => { if (ev.key === 'Escape' && !els.empty.hidden && view && !document.getElementById('journey')) setLanding(false); });
