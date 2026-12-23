@@ -14,7 +14,8 @@ export const JOURNEY = {
   FLY: 1300,       // ms the camera takes between steps
   DRAW: 900,       // ms a link takes to draw on
   STAGGER: 450,    // ms between artists lighting up within a step
-  REVEAL: { rare: 250, epic: 700, legendary: 1500 }, // extra ms after a frame reveal, so the grand ones aren't rushed
+  REVEAL: { rare: 250, epic: 500, legendary: 1000 }, // extra ms after a frame reveal, so the grand ones aren't rushed
+  BURST: { epic: { sparks: 16, reach: 1 }, legendary: { sparks: 32, reach: 1.7, ring: true } }, // reach: how far out it flies
   SPEEDS: [1, 1.5, 2], // the speed button's: they divide HOLD, FLY and STAGGER. Links drawing on and frame reveals keep their pace
   SETTLE: 1500,    // ms after a step's last artist starts before its animations are all done and, paused, the map can be moved
   // zoom caps, as the smallest portrait on screen (px), from the screen size; tune through use.
@@ -26,7 +27,6 @@ export const JOURNEY = {
 };
 
 const fmtMonth = t => new Date(t).toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const fmtN = n => n.toLocaleString('en');
 const RANK = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
 const extent = (a, f) => [Math.min(...a.map(f)), Math.max(...a.map(f))];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -67,7 +67,6 @@ export function chunkSteps(steps, { W, H, P }) {
 // a transition, nothing else: every drawn link in, strongest first, then the new artist, marked by its cover
 // ("A, B → [cover] C"; just "[cover] C" with none)
 const transition = (s, srcs) => `<li>${srcs.length ? `<span class="jfrom">${srcs.map(n => esc(n.name)).join(', ')}</span>` : ''}<b class="jnew">${srcs.length ? '<span class="jarr">→</span>' : ''}${card(s.n, 28)}${esc(s.n.name)}</b></li>`;
-const flare = n => (RANK[n.rarity] ?? 0) >= 2 ? `only ${fmtN(n.listeners)} people on ListenBrainz listen to them.` : '';
 // a small cover, its rarity frame a border in the tier's metal (pins, the list and the summary)
 function card(n, size) {
   const T = STYLE.FRAMES[n.rarity], cover = n.albums?.get(n.tracks?.get(n.firstTrack)?.album)?.cover ?? n.image;
@@ -75,7 +74,6 @@ function card(n, size) {
   const style = [`--s:${size}px`, T && `--metal:${T.metal[1]};--bw:${Math.max(3, T.w * size / 110)}px`].filter(Boolean).join(';');
   return `<div class="jcard ${n.rarity ?? ''}" style="${style}">${cover ? `<img src="${esc(cover)}" alt="">` : `<span>${esc(ini)}</span>`}</div>`;
 }
-const chip = n => (RANK[n.rarity] ?? 0) >= 1 ? `<span class="jtier" style="--metal:${STYLE.FRAMES[n.rarity].metal[1]};--ink:${STYLE.FRAMES[n.rarity].metal[2]}">${n.rarity}</span>` : '';
 const span = J => { const m = Math.round((J.last.first - J.first.first) / (30.44 * 864e5)); return m >= 24 ? `${Math.round(m / 12)} years` : `${m} months`; };
 // one framed tile per rarity, its count inside, framed like the artists on the map
 const tile = ([t, n]) => {
@@ -211,9 +209,10 @@ export function openJourney(graph, threshold, view, opts = {}) {
   // CSS animations, a dozen of them, removed after a second
   const burst = n => { // where the camera puts the card (the frame itself is mid-animation, scaled up)
     const { t, P } = view.cam(), [x, y] = t.apply([n.x, n.y]), b = root.appendChild(document.createElement('div'));
-    b.className = 'jburst'; b.style.cssText = `left:${x}px;top:${y}px;--s:${P * t.k}px`;
-    b.innerHTML = '<i class="core"></i><i class="ring"></i>' + Array.from({ length: 14 }, (_, k) =>
-      `<i class="spark" style="--a:${(k / 14 + Math.random() * 0.04) * 360}deg;--d:${0.75 + Math.random() * 0.55}"></i>`).join('');
+    const { sparks, reach, ring } = JOURNEY.BURST[n.rarity], [hi, metal] = STYLE.FRAMES[n.rarity].metal;
+    b.className = 'jburst'; b.style.cssText = `left:${x}px;top:${y}px;--s:${P * t.k}px;--hi:${hi};--metal:${metal};--reach:${reach}`;
+    b.innerHTML = `<i class="core"></i><i class="ring"></i>${ring ? '<i class="ring"></i>' : ''}` + Array.from({ length: sparks }, (_, k) =>
+      `<i class="spark" style="--a:${(k + Math.random() * 0.8) / sparks * 360}deg;--d:${0.5 + Math.random() * 0.8};--w:${2 + Math.random() * 3}px"></i>`).join('');
     setTimeout(() => b.remove(), 1800);
   };
   const srcsOf = s => (S.into.get(s.n.id) ?? []).map(g => g.__data__).sort((a, b) => b.weight - a.weight).map(e => e.s);
@@ -274,15 +273,13 @@ export function openJourney(graph, threshold, view, opts = {}) {
     setAll(i); S.sources(null); S.lanes(new Set(st.map(s => s.n.lane))); // everything before this step lit, everything from it on dark
     pins.innerHTML = '';
     // the time and the transitions show at once and stay; the caption is laid out first so the camera knows how
-    // much screen is left above it. Commentary (the way in, the rarest find) is apart from the list
+    // much screen is left above it. A lone artist's first song is apart from the list
     when = fmtRange(st); mark();
-    const lead = [...st].sort((a, b) => (RANK[b.n.rarity] ?? -1) - (RANK[a.n.rarity] ?? -1))[0];
     const list = cap.querySelector('.jlist');
     list.innerHTML = st.map(s => transition(s, srcsOf(s))).join(''); list.scrollTop = 0;
     const note = cap.querySelector('.jnote');
     note.classList.add('wait'); // takes its space now (the framing), shows once its artist's links have drawn in
-    note.innerHTML = [st.length === 1 && lead.n.firstTrack && `${esc(lead.n.firstTrack)} was the way in.`,
-      flare(lead.n) && `${chip(lead.n)} ${esc(lead.n.name)}: ${flare(lead.n)}`].filter(Boolean).join(' ');
+    note.textContent = st.length === 1 && st[0].n.firstTrack ? `First song: ${st[0].n.firstTrack}` : '';
     cap.hidden = false;
     const { W, H, P, k0 } = view.cam(), bottom = cap.getBoundingClientRect().top - 12, kMin = JOURNEY.minPortrait(W, H) / P;
     // frame the new artists, then add starting points nearest first while they still fit at the zoom cap
@@ -307,8 +304,8 @@ export function openJourney(graph, threshold, view, opts = {}) {
       setTimeout(() => {
         if (my !== token) return;
         S.set(s.n.id, 2); S.reveal(s.n.id, true, true);
-        if (s === lead) note.classList.remove('wait');
-        if (s.n.rarity === 'legendary' && S.frames) burst(s.n);
+        note.classList.remove('wait');
+        if (JOURNEY.BURST[s.n.rarity] && S.frames) burst(s.n);
       }, S.into.get(s.n.id)?.length ? JOURNEY.DRAW : 0);
       await sleep(JOURNEY.STAGGER / speed + (S.frames ? JOURNEY.REVEAL[s.n.rarity] ?? 0 : 0)); if (my !== token) return;
     }
