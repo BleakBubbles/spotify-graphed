@@ -342,6 +342,9 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 .jlist li{transition:opacity .3s;opacity:.4} /* rows wait slightly faded, readable, and come in one by one as their links draw */
 .jlist li.on{opacity:1}
 .jarr{color:var(--muted)}
+.jbadge{flex:none;padding:0 8px;border-radius:500px;background:var(--metal);color:#121212;font-size:11px;font-weight:800;font-style:normal;line-height:18px;opacity:0} /* holds its space until its frame lands */
+.jlist .lit .jbadge{opacity:1;animation:jbadge .35s ease-out .2s backwards}
+@keyframes jbadge{0%{opacity:0;transform:scale(.4)}40%{opacity:1;transform:scale(1.25)}}
 .jctl{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px;box-sizing:border-box;width:min(480px,92vw);background:#181818f2;border-radius:20px;padding:8px 18px 6px}
 .jctl .jspeed{position:absolute;right:12px;bottom:6px;min-width:52px;height:36px;padding:0;border:0;color:var(--muted);font-size:14px;font-weight:700} /* out of the row, so play stays centred */
 .jctl .jspeed:hover{color:var(--ink)}

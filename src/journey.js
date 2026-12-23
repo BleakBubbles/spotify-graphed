@@ -65,8 +65,9 @@ export function chunkSteps(steps, { W, H, P }) {
 
 // ---------- words and cards ----------
 // a transition, nothing else: every drawn link in, strongest first, then the new artist, marked by its cover
-// ("A, B → [cover] C"; just "[cover] C" with none)
-const transition = (s, srcs) => `<li>${srcs.length ? `<span class="jfrom">${srcs.map(n => esc(n.name)).join(', ')}</span>` : ''}<b class="jnew">${srcs.length ? '<span class="jarr">→</span>' : ''}${card(s.n, 28)}${esc(s.n.name)}</b></li>`;
+// ("A, B → [cover] C"; just "[cover] C" with none), and its rarity (none for common: a badge should mean something)
+const badge = n => { const T = STYLE.FRAMES[n.rarity]; return T ? `<i class="jbadge" style="--metal:${T.metal[1]}">${n.rarity[0].toUpperCase() + n.rarity.slice(1)}</i>` : ''; };
+const transition = (s, srcs, frames) => `<li>${srcs.length ? `<span class="jfrom">${srcs.map(n => esc(n.name)).join(', ')}</span>` : ''}<b class="jnew">${srcs.length ? '<span class="jarr">→</span>' : ''}${card(s.n, 28)}${esc(s.n.name)}${frames ? badge(s.n) : ''}</b></li>`;
 // a small cover, its rarity frame a border in the tier's metal (pins, the list and the summary)
 function card(n, size) {
   const T = STYLE.FRAMES[n.rarity], cover = n.albums?.get(n.tracks?.get(n.firstTrack)?.album)?.cover ?? n.image;
@@ -276,7 +277,7 @@ export function openJourney(graph, threshold, view, opts = {}) {
     // much screen is left above it. A lone artist's first song is apart from the list
     when = fmtRange(st); mark();
     const list = cap.querySelector('.jlist');
-    list.innerHTML = st.map(s => transition(s, srcsOf(s))).join(''); list.scrollTop = 0;
+    list.innerHTML = st.map(s => transition(s, srcsOf(s), S.frames)).join(''); list.scrollTop = 0;
     const note = cap.querySelector('.jnote');
     note.classList.add('wait'); // takes its space now (the framing), shows once its artist's links have drawn in
     note.textContent = st.length === 1 && st[0].n.firstTrack ? `First song: ${st[0].n.firstTrack}` : '';
@@ -304,7 +305,7 @@ export function openJourney(graph, threshold, view, opts = {}) {
       setTimeout(() => {
         if (my !== token) return;
         S.set(s.n.id, 2); S.reveal(s.n.id, true, true);
-        note.classList.remove('wait');
+        note.classList.remove('wait'); rows[j]?.classList.add('lit'); // its badge pops in as the frame lands
         if (JOURNEY.BURST[s.n.rarity] && S.frames) burst(s.n);
       }, S.into.get(s.n.id)?.length ? JOURNEY.DRAW : 0);
       await sleep(JOURNEY.STAGGER / speed + (S.frames ? JOURNEY.REVEAL[s.n.rarity] ?? 0 : 0)); if (my !== token) return;
