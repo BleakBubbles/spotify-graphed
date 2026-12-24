@@ -153,7 +153,7 @@ import { redundantLinks } from '../src/graph.js';
 }
 
 // journey: the story in first-listen order, and steps grouped by density
-import { buildJourney, chunkSteps, highlights, byLane, duration, highlightSteps, legs, JOURNEY, tiers } from '../src/journey.js';
+import { buildJourney, chunkSteps, highlights, byLane, duration, highlightSteps, legs, visits, aim, JOURNEY, tiers } from '../src/journey.js';
 {
   layoutGraph(g); // the steps need positions
   const J = buildJourney(g, 0.25);
@@ -196,8 +196,14 @@ import { buildJourney, chunkSteps, highlights, byLane, duration, highlightSteps,
   }
   { // camera legs: neighbouring lanes together, a tall lane whole even if its first artist would fit with the ones above, one too tall split top to bottom
     const cam = { W: 885, H: 936, P: 120 }, at = (lane, ...ys) => ys.map(y => ({ lane, n: { x: 0, y } })), ys = st => legs(st, cam).map(l => l.map(s => s.n.y));
-    assert.deepEqual(ys([...at(0, 0), ...at(1, 300), ...at(2, 600, 1300)]), [[0, 300], [600, 1300]]);
+    assert.deepEqual(ys([...at(0, 0), ...at(1, 150), ...at(2, 330, 640)]), [[0, 150], [330, 640]]);
     assert.deepEqual(ys(at(0, 2000, 0, 1900, 100)), [[0, 100], [1900, 2000]]);
+    // it goes through them from whichever end is nearer
+    const two = [...at(0, 0), ...at(1, 2000)], first = from => visits(two, cam, undefined, from).stops[0][0].n.y;
+    assert.deepEqual([first(undefined), first(-100), first(2100)], [0, 0, 2000]);
+    // the camera stays put when they're in view, else moves up or down only as far as it must; from another zoom it centres them
+    const go = (x, y, k = 1) => aim([{ n: { x, y } }], { t: { x: 500, y: 300, k }, W: 1000, P: 100 }, 600, 1); // looking at (0, 0)
+    assert.deepEqual([go(200, 100), go(900, 100), go(0, 400), go(0, -400), go(200, 100, 2)], [[0, 0], [900, 0], [0, 220], [0, -220], [200, 100]]);
   }
   const picks = highlights(g.nodes);
   { // the highlights tour still introduces every artist once, in order; quick steps hold only the others
@@ -206,8 +212,11 @@ import { buildJourney, chunkSteps, highlights, byLane, duration, highlightSteps,
     const cam = { W: 885, H: 936, P: 120 };
     assert.ok(duration(hs, cam) < duration(steps, cam), 'highlights are the shorter tour');
     for (const st of hs.filter(st => st.quick)) { // a summary's camera legs: everyone once, lanes top to bottom, never too small
-      const ls = legs(st, cam), kMin = JOURNEY.QUICK.portrait(cam.W, cam.H) / cam.P, span = (l, f) => Math.max(...l.map(f)) - Math.min(...l.map(f));
+      const ls = legs(st, cam), kMin = JOURNEY.portrait(cam.W, cam.H) / cam.P, span = (l, f) => Math.max(...l.map(f)) - Math.min(...l.map(f));
       assert.deepEqual(ls.flat().sort((a, b) => a.i - b.i), [...st]);
+      const v = visits(st, cam);
+      assert.ok(v.stops.length <= JOURNEY.QUICK.MAX_LEGS);
+      assert.deepEqual([...v.stops.flat(), ...v.rest].sort((a, b) => a.i - b.i), [...st]);
       assert.ok(ls.flat().every((s, i, a) => !i || a[i - 1].lane <= s.lane));
       for (const l of ls) assert.ok(l.length === 1 || Math.min(cam.W / (span(l, s => s.n.x) + 2.6 * cam.P), cam.H * 0.5 / (span(l, s => s.n.y) + 2.4 * cam.P)) >= kMin);
     }

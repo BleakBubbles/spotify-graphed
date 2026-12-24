@@ -317,6 +317,7 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink);font-size:26px;letter-spacing
 .jcard img{width:100%;height:100%;object-fit:cover;display:block}
 .jcard span{font-weight:800;color:#777;font-size:calc(var(--s) * .3)}
 .jcard[style*="--metal"]{outline:var(--bw) solid var(--metal);outline-offset:calc(var(--bw) * -1)}
+@keyframes jfade{from{opacity:0}}
 @keyframes jup{from{opacity:0;transform:translateY(24px)}}
 /* always shown, clearly: the time (top left) and the step's transitions (bottom), at once and the whole step long.
    Commentary is its own line above the list. The caption is laid out before the camera moves, so the framing
@@ -376,11 +377,6 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink);font-size:26px;letter-spacing
 .jctl :is(.jprev,.jnext):hover{color:var(--ink)}
 .jctl .jplay{width:36px;height:36px;padding:0;display:grid;place-items:center;border-radius:50%;background:#fff;color:#000} /* Spotify's play button */
 .jplay .ic{width:18px;height:18px}
-/* a starting point the camera couldn't fit, pinned at the screen's edge, its arrow pointing the way */
-.jpin{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;animation:jup .5s both}
-.jpin span{font-size:12px;font-weight:700;color:#ddd;max-width:110px;text-align:center;line-height:1.2}
-.jpin i{position:absolute;left:50%;top:18px;width:0;height:0;border:7px solid transparent;border-left:10px solid var(--ink);
-  transform:translate(-50%,-50%) rotate(var(--a)) translateX(30px)}
 /* the ending's summary, beside the whole lit map */
 .jfin{position:absolute;left:24px;top:24px;max-width:min(560px,calc(100vw - 48px));box-sizing:border-box;background:#121212ee;border:1px solid #ffffff1a;border-radius:16px;padding:22px;animation:jup .6s both}
 .jfin.wait{visibility:hidden;animation:none} /* laid out, shown once the map has zoomed out */
@@ -476,6 +472,7 @@ svg.tour .node.flash .stack{animation:jlight 1s ease-out}
 @keyframes jlight{from{filter:brightness(2.4)}}
 svg.tour .edge{opacity:0;transition:opacity .4s}
 svg.tour .edge.on{opacity:.3}
+svg.tour .edge.late{animation:jfade 1s} /* not drawn on in its step: fades in with the trail */
 svg.tour .edge.hot{opacity:1}
 svg.tour .edge .line{stroke-dasharray:calc(var(--len) * 1px);stroke-dashoffset:calc(var(--len) * 1px);transition:stroke-dashoffset var(--draw) cubic-bezier(.4,0,.2,1)}
 svg.tour .edge.drawn .line{stroke-dashoffset:0}

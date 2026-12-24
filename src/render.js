@@ -675,7 +675,9 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
 
 
   // a click may wobble up to 5 px and still count as a click; further is a pan
-  const zoom = d3.zoom().scaleExtent([0.02, 4]).clickDistance(5).on('start', hideTip).on('zoom', ev => { transform = ev.transform; redraw(); });
+  const zoom = d3.zoom().scaleExtent([0.02, 4]).clickDistance(5)
+    .interpolate((a, b) => Math.abs(a[2] / b[2] - 1) < 1e-3 ? d3.interpolate(a, b) : d3.interpolateZoom(a, b)) // at the same zoom straight there: d3's own way swoops out and back in
+    .on('start', hideTip).on('zoom', ev => { transform = ev.transform; redraw(); });
   svg.call(zoom).on('dblclick.zoom', null);
   // default view: close up, a few portraits wide, starting at the first artist you heard
   const across = () => Math.max(1, Math.min(STYLE.PORTRAITS_ACROSS, svgEl.clientWidth / STYLE.MIN_PORTRAIT_PX));

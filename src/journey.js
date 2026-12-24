@@ -1,7 +1,6 @@
 // Journey: a full-screen, Wrapped-style tour of the listener's discovery, played on the real graph.
-// Artists are grouped into steps by density, not the calendar (chunkSteps). The camera frames each step's new
-// artists and where their links start; links draw on from their source, the artist lights up as they arrive and
-// its rarity frame is revealed, more grandly the rarer the tier. Artists already passed stay lit at half strength
+// Artists are grouped into steps by density, not the calendar (chunkSteps). The camera moves to each step's new
+// artists, always at the same zoom; their strongest links draw on, the artist lights up as they arrive and its rarity frame is revealed, more grandly the rarer the tier. Artists already passed stay lit at half strength
 // (the trail), and the tour ends zoomed out on the whole lit map with a summary.
 // Chosen from five prototype variants (branch prototype/journey). Tunables in JOURNEY.
 import { STYLE, esc } from './render.js';
@@ -17,20 +16,17 @@ export const JOURNEY = {
   DRAW: 900,       // ms a link takes to draw on
   PICKS: { rarest: 4, plays: 4, genres: 4 }, // highlights: how many artists of each kind, before a year without one gets its own
   // the stretches between highlights, each a summary: more artists at once, faster. The camera goes through them in legs
-  // (legs()), up close: each lights up in one RIPPLE (ms) and stays for EACH per artist; a BEAT ends the summary.
-  // portrait: how small (px) one leg's portraits may get, from the screen size
-  QUICK: { MAX_N: 12, EACH: 400, BEAT: 800, FLY: 900, RIPPLE: 300, portrait: (W, H) => Math.max(28, Math.min(44, Math.min(W, H) / 20)) },
+  // (visits()), at most MAX_LEGS of them: each lights up in one RIPPLE (ms) and stays for EACH per artist; a BEAT ends the summary.
+  QUICK: { MAX_N: 12, EACH: 400, BEAT: 800, FLY: 900, RIPPLE: 300, MAX_LEGS: 3 },
   SHORT: 12,       // a tour of this many artists or fewer has no summaries: everyone gets a stop
   REVEAL: { rare: 250, epic: 500, legendary: 1000 }, // extra ms after a frame reveal, so the grand ones aren't rushed
   BURST: { epic: { sparks: 16, reach: 1 }, legendary: { sparks: 32, reach: 1.7, ring: true } }, // reach: how far out it flies
   SPEEDS: [1, 1.5, 2], // the speed button's: they divide EACH, BEAT and FLY. Links drawing on and frame reveals keep their pace
   SETTLE: 1500,    // ms after a step's last artist starts before its animations are all done and, paused, the map can be moved
-  // zoom caps, as the smallest portrait on screen (px), from the screen size; tune through use.
-  // minPortrait: how far out the camera may go to show where links start (885×936 fits starting points 3 lanes up);
-  // past it a starting point gets a pin at the screen's edge instead. stepPortrait: stricter, for how many new
-  // artists one step groups, so steps stay focused
-  minPortrait: (W, H) => Math.max(36, Math.min(80, Math.min(W, H) / 20)),
-  stepPortrait: (W, H) => Math.max(44, Math.min(90, Math.min(W, H) / 12)),
+  // the tour's one zoom, as a portrait's size on screen (px), from the screen size: only the ending zooms out, so there's a
+  // rhythm to follow and everything reads at the same size. How many artists share a step or leg follows from it
+  portrait: (W, H) => Math.max(64, Math.min(100, Math.min(W, H) / 10)),
+  LINKS: 2,        // only an artist's strongest links in draw on and are named (none in a summary); the rest join the trail
 };
 
 const fmtMonth = t => new Date(t).toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -89,9 +85,9 @@ const fits = (ns, W, H, P) => {
 };
 
 // the camera's stops in a quick step: its artists lane by lane, top to bottom like its boxes, as many lanes together as
-// fit in the room (px) above the caption without getting too small. A lane is only split if it doesn't fit by itself
+// fit in the room (px) above the caption at the tour's zoom. A lane is only split if it doesn't fit by itself
 export function legs(st, { W, H, P }, room = H * 0.5) {
-  const ok = ns => fits(ns, W, room, P) >= JOURNEY.QUICK.portrait(W, H) / P, out = [];
+  const ok = ns => fits(ns, W, room, P) >= JOURNEY.portrait(W, H) / P, out = [];
   const add = ns => { if (out.length && ok([...out.at(-1), ...ns])) out.at(-1).push(...ns); else out.push([...ns]); };
   for (const l of [...new Set(st.map(s => s.lane))].sort((a, b) => a - b)) {
     const ns = st.filter(s => s.lane === l), span = f => { const [a, b] = extent(ns, f); return b - a; };
@@ -103,10 +99,34 @@ export function legs(st, { W, H, P }, room = H * 0.5) {
   return out;
 }
 
-// a step grows until its new artists would no longer fit on screen at the step zoom cap (in the half of the screen
+const middle = ns => [s => s.n.x, s => s.n.y].map(f => { const [a, b] = extent(ns, f); return (a + b) / 2; });
+
+// the legs the camera does make, the ones with the most artists; rest: everyone else, who light up off screen at the end.
+// from: the height the camera is at. It goes through them bottom to top if that's less climbing up and down and going back in time
+export function visits(st, cam, room, from = -Infinity) {
+  const all = legs(st, cam, room), keep = new Set([...all].sort((a, b) => b.length - a.length).slice(0, JOURNEY.QUICK.MAX_LEGS));
+  const stops = all.filter(l => keep.has(l)), back = [...stops].reverse();
+  const way = ls => ls.map(middle).reduce(([sum, x0, y0], [x, y]) => [sum + Math.abs(y - y0) + Math.max(0, x0 - x), x, y], [0, -Infinity, from])[0];
+  return { stops: way(back) < way(stops) ? back : stops, rest: all.filter(l => !keep.has(l)).flat() };
+}
+
+/**
+ * Where the camera goes for these artists: the point to put mid-screen, above the caption (room: that space's height, px).
+ * It stays where it is if they're all comfortably in view; otherwise it centres them in time, but moves up or down only as far as it must.
+ */
+export function aim(ns, { t, W, P }, room, k) {
+  const [cx, cy] = middle(ns), [x0, x1] = extent(ns, s => s.n.x), [y0, y1] = extent(ns, s => s.n.y);
+  const x = (W / 2 - t.x) / k, y = (room / 2 - t.y) / k; // where it is now
+  const dx = (W / k - (x1 - x0)) / 2 - 1.3 * P, dy = (room / k - (y1 - y0)) / 2 - 1.2 * P; // how far off centre they can be (the same margins as fits())
+  if (Math.abs(t.k / k - 1) > 1e-3 || dy < 0) return [cx, cy];
+  if (Math.abs(x - cx) <= dx && Math.abs(y - cy) <= dy) return [x, y];
+  return [cx, Math.max(cy - dy, Math.min(cy + dy, y))];
+}
+
+// a step grows until its new artists would no longer fit on screen at the tour's zoom (in the half of the screen
 // left above a tall caption), the next artist is more than GAP_DAYS later, or it has MAX_N artists
 export function chunkSteps(steps, { W, H, P }) {
-  const kMin = JOURNEY.stepPortrait(W, H) / P, out = [];
+  const kMin = JOURNEY.portrait(W, H) / P, out = [];
   for (const s of steps) {
     const cur = out.at(-1);
     if (cur && cur.length < JOURNEY.MAX_N && s.n.first - cur.at(-1).n.first < JOURNEY.GAP_DAYS * 864e5
@@ -141,7 +161,7 @@ const genreBox = ([lane, ss]) => `<li class="jbox"><span>${esc(lane)}</span><ul>
 // ("A, B → [cover] C"; just "[cover] C" with none), and its rarity (none for common: a badge should mean something)
 const badge = n => { const T = STYLE.FRAMES[n.rarity]; return T ? `<i class="jbadge" style="--metal:${T.metal[1]}">${n.rarity[0].toUpperCase() + n.rarity.slice(1)}</i>` : ''; };
 const transition = (s, srcs, frames) => `<li>${srcs.length ? `<span class="jfrom">${srcs.map(n => esc(n.name)).join(', ')}</span>` : ''}<b class="jnew">${srcs.length ? '<span class="jarr">→</span>' : ''}${card(s.n, 28)}${esc(s.n.name)}${frames ? badge(s.n) : ''}</b></li>`;
-// a small cover, its rarity frame a border in the tier's metal (pins, the list and the summary)
+// a small cover, its rarity frame a border in the tier's metal (the list and the summary)
 function card(n, size) {
   const T = STYLE.FRAMES[n.rarity], cover = n.albums?.get(n.tracks?.get(n.firstTrack)?.album)?.cover ?? n.image;
   const ini = n.name.split(/\s+/).slice(0, 2).map(w => [...w][0]).join('').toUpperCase();
@@ -184,26 +204,25 @@ function stage(svg) {
     line.after(pulse);
     const t = g.__data__.target; if (!into.has(t)) into.set(t, []); into.get(t).push(g);
   });
-  const CLASSES = ['seen', 'now', 'flash', 'on', 'hot', 'drawn', 'done', 'revealed', 'reveal', 'src', 'beyond'];
+  into.forEach(es => es.sort((a, b) => b.__data__.weight - a.__data__.weight));
+  const CLASSES = ['seen', 'now', 'flash', 'on', 'hot', 'drawn', 'done', 'revealed', 'reveal', 'src', 'beyond', 'late'];
   const link = (e, st, instant) => {
     e.classList.toggle('on', st >= 1); e.classList.toggle('hot', st === 1 || st === 2);
-    if (st === 0) e.classList.remove('drawn', 'done');
+    if (st === 0) e.classList.remove('drawn', 'done', 'late');
     else if (!e.classList.contains('drawn')) {
-      if (instant) e.classList.add('drawn', 'done');
+      if (instant) e.classList.add('drawn', 'done', 'late'); // fades in with the trail
       else { void e.getBBox(); e.classList.add('drawn'); setTimeout(() => e.classList.add('done'), JOURNEY.DRAW); }
     }
   };
   return {
     node, into, frames,
-    // instant: no animation (seeking). waiting: ids whose turn is still to come; links from them wait for it (linksFrom)
-    set(id, st, instant, waiting) {
+    // instant: no animation (seeking). links: how many of its links in, strongest first, go with it; the others stay hidden
+    set(id, st, instant, links = Infinity) {
       const g = node.get(id);
       g.classList.toggle('seen', st >= 2); g.classList.toggle('now', st === 2);
       if (st === 2 && !instant) { g.classList.remove('flash'); void g.getBBox(); g.classList.add('flash'); }
-      for (const e of into.get(id) ?? []) if (!waiting?.has(e.__data__.source)) link(e, st, instant);
+      (into.get(id) ?? []).forEach((e, i) => link(e, i < links ? st : 0, instant));
     },
-    // an artist's turn has come: its links to those (ids) already introduced draw on
-    linksFrom(id, ids) { for (const t of ids) for (const e of into.get(t) ?? []) if (e.__data__.source === id) link(e, 2); },
     // where the current step's links start: lit at full strength while the step lasts (null: none)
     sources(ids) { node.forEach((g, id) => g.classList.toggle('src', !!ids?.has(id))); },
     // the rarity frame: hidden until its artist is reached; CSS animates the reveal by tier
@@ -237,7 +256,7 @@ const split = ({ J, picks, short }, whole, cam) => whole || !short ? chunkSteps(
 /** About how long a tour's steps take at normal speed, in ms: each one's camera moves, artists and beat. */
 export const duration = (steps, cam) => steps.reduce((sum, st) => {
   const { EACH, BEAT, FLY } = st.quick ? JOURNEY.QUICK : JOURNEY;
-  return sum + FLY * (st.quick ? legs(st, cam).length : 1) + EACH * st.length + BEAT;
+  return sum + FLY * (st.quick ? visits(st, cam).stops.length : 1) + EACH * st.length + BEAT;
 }, 0);
 const about = ms => ms < 45e3 ? 'under a minute' : `about ${Math.round(ms / 6e4)} min`;
 // "Max's 2024 in music", "Your music journey", "A 2024 music journey" (nobody's name)
@@ -304,14 +323,14 @@ export function openJourney(graph, threshold, view, opts = {}) {
   view.deselect();
   const year = graph.year ?? opts.year ?? null, { J, picks, short } = outline(graph, threshold, view, year);
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'journey' }));
-  root.innerHTML = `<button class="jclose" title="Close (Esc)" aria-label="Close the journey">×</button><div class="jpins"></div>
+  root.innerHTML = `<button class="jclose" title="Close (Esc)" aria-label="Close the journey">×</button>
     <div class="jtime" aria-live="polite"></div>
     <div class="jcap"><p class="jnote"></p><ul class="jlist" aria-live="polite"></ul></div>
     <div class="jctl"><div class="jbar"><div class="sl"><input type="range" min="0" step="1" value="0" aria-label="Place in the journey"></div><div class="jyears" aria-hidden="true"></div></div>
       <button class="jprev" aria-label="Previous step"><svg class="ic" viewBox="0 0 24 24"><use href="#i-prev"/></svg></button><button class="jplay" aria-label="Pause"><svg class="ic" viewBox="0 0 24 24"><use href="#i-pause"/></svg></button><button class="jnext" aria-label="Next step"><svg class="ic" viewBox="0 0 24 24"><use href="#i-next"/></svg></button><button class="jspeed"></button>${short ? '<button class="jmode"></button>' : ''}</div>`;
   document.body.classList.add('cinema');
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
-  const S = stage(view.svg), cap = root.querySelector('.jcap'), pins = root.querySelector('.jpins'), time = root.querySelector('.jtime');
+  const S = stage(view.svg), cap = root.querySelector('.jcap'), time = root.querySelector('.jtime');
   // one year: what was already known stays lit, as where its links start; what came later isn't there at all
   if (year) S.instant(() => graph.nodes.forEach(n => {
     if (yearOf(n) < year) { S.set(n.id, 3, true); S.reveal(n.id, true); } else if (yearOf(n) > year) S.node.get(n.id).classList.add('beyond');
@@ -322,8 +341,6 @@ export function openJourney(graph, threshold, view, opts = {}) {
   // at rest (paused, or on the end screen, with every animation done) the map can be panned and zoomed; nothing on
   // it can be opened, and artists not reached yet are hidden, so wandering ahead gives nothing away
   const rest = () => view.svg.classList.toggle('explore', settled && (!playing || i === steps.length));
-  const unpin = () => requestAnimationFrame(() => { if (view.svg.classList.contains('explore') && view.cam().t !== pinnedAt) pins.innerHTML = ''; }); // the pins point from where the camera stopped
-  let pinnedAt;
 
   // "September 2019"; "Sep – Nov 2019" within a year; "Nov 2019 – Feb 2020" across one
   const fmtRange = st => {
@@ -369,7 +386,7 @@ export function openJourney(graph, threshold, view, opts = {}) {
       `<i class="spark" style="--a:${(k + Math.random() * 0.8) / sparks * 360}deg;--d:${0.5 + Math.random() * 0.8};--w:${2 + Math.random() * 3}px"></i>`).join('');
     setTimeout(() => b.remove(), 1800);
   };
-  const srcsOf = s => (S.into.get(s.n.id) ?? []).map(g => g.__data__).sort((a, b) => b.weight - a.weight).map(e => e.s);
+  const srcsOf = s => (S.into.get(s.n.id) ?? []).slice(0, JOURNEY.LINKS).map(g => g.__data__.s); // the ones the tour tells
   // the steps, and at: artist id → the step it lights up in
   const plan = () => {
     steps = split({ J, picks, short }, full, view.cam());
@@ -377,24 +394,10 @@ export function openJourney(graph, threshold, view, opts = {}) {
     setUpBar();
   };
   const setAll = upTo => S.instant(() => J.steps.forEach(({ n: { id } }) => { S.set(id, at.get(id) < upTo ? 3 : 0, true); S.reveal(id, at.get(id) < upTo); }));
-  // a starting point the camera couldn't fit: a pin where the line from the frame's centre to it leaves the frame
-  const pinOffscreen = (st, bottom) => {
-    const { t, W, P } = view.cam(), m = 44, cx = W / 2, cy = bottom / 2, seen = new Set();
-    pins.innerHTML = ''; pinnedAt = t;
-    for (const s of st) for (const src of srcsOf(s)) {
-      const [x, y] = t.apply([src.x, src.y]), r = P * t.k / 2;
-      if (seen.has(src.id) || (x > -r && x < W + r && y > -r && y < bottom + r)) continue;
-      seen.add(src.id);
-      const dx = x - cx, dy = y - cy, f = Math.min((W / 2 - m) / Math.abs(dx || 1e-9), (bottom / 2 - m) / Math.abs(dy || 1e-9));
-      const el = pins.appendChild(document.createElement('div'));
-      el.className = 'jpin'; el.style.cssText = `left:${cx + dx * f}px;top:${cy + dy * f}px;--a:${Math.atan2(dy, dx)}rad`;
-      el.innerHTML = `<i></i>${card(src, 36)}<span>${esc(src.name)}</span>`;
-    }
-  };
   // the ending: zoom out to the whole lit map, with the summary beside it
   const finale = async my => {
     setAll(steps.length); if (year) S.instant(() => J.steps.forEach(s => S.set(s.n.id, 2, true))); // the year's own, brighter than what came before
-    S.sources(null); view.lightLanes(); cap.hidden = true; pins.innerHTML = '';
+    S.sources(null); view.lightLanes(); cap.hidden = true;
     when = fmtRange([J.steps[0], J.steps.at(-1)]); mark();
     // the summary is laid out first, so the map can fit beside it (or below), clear of the close button and the time
     const fin = root.appendChild(Object.assign(document.createElement('div'), { className: 'jfin wait', innerHTML: summary(J, opts.shared, opts.shared ? opts.by : myName, year) }));
@@ -432,7 +435,6 @@ export function openJourney(graph, threshold, view, opts = {}) {
     i = Math.max(0, k);
     const st = steps[i];
     setAll(i); S.sources(null); // everything before this step lit, everything from it on dark
-    pins.innerHTML = '';
     // the time and the transitions show at once and stay; the caption is laid out first so the camera knows how
     // much screen is left above it. A lone artist's line (why it's a highlight, else its first song) is apart from the list
     when = fmtRange(st); mark();
@@ -445,48 +447,29 @@ export function openJourney(graph, threshold, view, opts = {}) {
     note.textContent = st.quick ? `${st.length} new artist${st.length > 1 ? 's' : ''}` : st.length > 1 ? '' : picks.get(st[0].n.id) || (st[0].n.firstTrack ? `First song: ${st[0].n.firstTrack}` : '');
     cap.hidden = false;
     const cam = view.cam(), { W, H, P, k0 } = cam, bottom = cap.getBoundingClientRect().top - 12;
-    const kMin = (st.quick ? JOURNEY.QUICK.portrait : JOURNEY.minPortrait)(W, H) / P, pace = st.quick ? JOURNEY.QUICK : JOURNEY;
+    const k1 = Math.min(k0, JOURNEY.portrait(W, H) / P), pace = st.quick ? JOURNEY.QUICK : JOURNEY, links = st.quick ? 0 : JOURNEY.LINKS;
     const lis = cap.querySelectorAll('.jlist li:not(.jbox)'), shown = boxes ? boxes.flatMap(([, ss]) => ss) : st;
-    const waiting = new Set(st.map(s => s.n.id)); // in a summary, lane by lane, an artist's turn may come before that of one that led to it
-    const lit = new Set(), stops = st.quick ? legs(st, cam, bottom) : [st]; // a summary's panel stays while the camera goes through its genres
-    const fitK = b => Math.min(W / (b[1] - b[0] + 2.6 * P), bottom / (b[3] - b[2] + 2.4 * P));
-    // frame each stop's new artists, then add starting points nearest first while they still fit at the zoom cap
-    const frames = stops.map(leg => {
-      const box = extent(leg, s => s.n.x).concat(extent(leg, s => s.n.y)); // x0, x1, y0, y1
-      const mx = (box[0] + box[1]) / 2, my_ = (box[2] + box[3]) / 2;
-      const srcs = [...new Set(leg.flatMap(srcsOf))].sort((a, b) => Math.hypot(a.x - mx, a.y - my_) - Math.hypot(b.x - mx, b.y - my_));
-      for (const n of srcs) {
-        const b = [Math.min(box[0], n.x), Math.max(box[1], n.x), Math.min(box[2], n.y), Math.max(box[3], n.y)];
-        if (fitK(b) >= kMin) box.splice(0, 4, ...b);
-      }
-      return box;
-    });
-    // never closer than the default view; the cap limits starting points only, the step's own artists always fit. One
-    // scale for all of a summary's stops, so the camera glides between them without zooming in and out
-    const k1 = Math.min(k0, ...frames.map(fitK));
+    const lit = new Set(), { stops, rest: others } = st.quick ? visits(st, cam, bottom, (bottom / 2 - cam.t.y) / cam.t.k) : { stops: [st], rest: [] }; // a summary's panel stays while the camera goes through its genres
     for (const [l, leg] of stops.entries()) {
       more = l < stops.length - 1;
       view.lightLanes(leg.map(s => s.n)); // their genres' labels grow
-      const [x0, x1, y0, y1] = frames[l];
-      await view.camera((x0 + x1) / 2, (y0 + y1) / 2, k1, pace.FLY / speed, W / 2, bottom / 2);
+      await view.camera(...aim(leg, view.cam(), bottom, k1), k1, pace.FLY / speed, W / 2, bottom / 2);
       if (my !== token) return;
-      pinOffscreen(st.quick ? [] : st, bottom);
-      for (const s of leg) { // links draw in from their lit starting points; the artist lights up, its frame revealed, as they arrive
+      const now = more ? leg : [...leg, ...others];
+      for (const s of now) { // links draw in, from past the screen's edge if they start there; the artist lights up, its frame revealed, as they arrive
         const r = lis[shown.indexOf(s)];
-        waiting.delete(s.n.id);
-        for (const src of srcsOf(s)) if (!waiting.has(src.id)) lit.add(src.id);
-        S.sources(lit); S.set(s.n.id, 1, false, waiting);
-        S.linksFrom(s.n.id, st.filter(o => !waiting.has(o.n.id)).map(o => o.n.id)); r?.classList.add('on'); // its row comes in as its links draw, and stays
+        if (!st.quick) for (const src of srcsOf(s)) lit.add(src.id);
+        S.sources(lit); S.set(s.n.id, 1, false, links); r?.classList.add('on'); // its row comes in as its links draw, and stays
         if (r && !st.quick) { const list = r.parentElement, below = r.offsetTop + r.offsetHeight + 14 - list.clientHeight; if (below > list.scrollTop) list.scrollTo({ top: below, behavior: 'smooth' }); } // the list is capped: follow the row in
         setTimeout(() => {
           if (my !== token) return;
-          S.set(s.n.id, 2, false, waiting); S.reveal(s.n.id, true, !st.quick);
+          S.set(s.n.id, 2, false, links); S.reveal(s.n.id, true, !st.quick);
           note.classList.remove('wait'); r?.classList.add('lit'); // its badge pops in as the frame lands
           if (JOURNEY.BURST[s.n.rarity] && S.frames && !st.quick) burst(s.n);
         }, S.into.get(s.n.id)?.length && !st.quick ? JOURNEY.DRAW : 0); // a quick step's artists don't wait for their links
-        await sleep(st.quick ? pace.RIPPLE / leg.length / speed : pace.EACH / speed + (S.frames ? JOURNEY.REVEAL[s.n.rarity] ?? 0 : 0)); if (my !== token) return;
+        await sleep(st.quick ? pace.RIPPLE / now.length / speed : pace.EACH / speed + (S.frames ? JOURNEY.REVEAL[s.n.rarity] ?? 0 : 0)); if (my !== token) return;
       }
-      if (st.quick) { await sleep((pace.EACH * leg.length - pace.RIPPLE) / speed); if (my !== token) return; }
+      if (st.quick) { await sleep((pace.EACH * now.length - pace.RIPPLE) / speed); if (my !== token) return; }
       if (more && !playing) { // paused partway: wait here, the map free to move, until Play goes on to the next genres
         await sleep(JOURNEY.SETTLE); if (my !== token) return;
         if (!playing) { settled = true; rest(); await new Promise(r => { resume = r; }); if (my !== token) return; settled = false; rest(); }
@@ -525,12 +508,10 @@ export function openJourney(graph, threshold, view, opts = {}) {
     if (act) { ev.preventDefault(); ev.stopImmediatePropagation(); act(); }
   };
   window.addEventListener('keydown', onKey, true);
-  for (const ev of ['wheel', 'pointermove']) window.addEventListener(ev, unpin, true); // capture: d3.zoom stops wheel events
   sleep(400).then(() => token === 0 && go(0)); // let the controls go and fullscreen settle before framing
   current = () => {
     clearTimeout(timer); token++; S.stop(); view.lightLanes(); root.remove();
     window.removeEventListener('keydown', onKey, true);
-    for (const ev of ['wheel', 'pointermove']) window.removeEventListener(ev, unpin, true);
     document.body.classList.remove('cinema');
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   };
