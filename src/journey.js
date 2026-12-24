@@ -10,13 +10,18 @@ import { cleanName, saveShare, SHARE } from './share.js';
 export const JOURNEY = {
   GAP_DAYS: 120,   // a step ends before an artist heard more than this long after the step's last one
   MAX_N: 6,        // most new artists in one step
-  HOLD: 3400,      // ms a step stays on screen once all its artists are lit, when playing
+  // how long a step stays, like subtitles: EACH per artist, its time in the spotlight before the next lights up, then a
+  // BEAT, the same however many there are. So one artist is quick and a crowd gets the time it needs
+  EACH: 1500, BEAT: 1500, // ms
   FLY: 1300,       // ms the camera takes between steps
   DRAW: 900,       // ms a link takes to draw on
-  STAGGER: 450,    // ms between artists lighting up within a step
+  PICKS: { rarest: 4, plays: 4, genres: 4 }, // highlights: how many artists of each kind, before a year without one gets its own
+  // the stretches between highlights, each a summary: more artists at once, all on screen (PORTRAIT: how small, px, so all
+  // lanes fit), lighting up together in one RIPPLE (ms), then held still for the rest of their time (EACH per artist + BEAT)
+  QUICK: { MAX_N: 12, PORTRAIT: 16, EACH: 500, BEAT: 1000, RIPPLE: 500 },
   REVEAL: { rare: 250, epic: 500, legendary: 1000 }, // extra ms after a frame reveal, so the grand ones aren't rushed
   BURST: { epic: { sparks: 16, reach: 1 }, legendary: { sparks: 32, reach: 1.7, ring: true } }, // reach: how far out it flies
-  SPEEDS: [1, 1.5, 2], // the speed button's: they divide HOLD, FLY and STAGGER. Links drawing on and frame reveals keep their pace
+  SPEEDS: [1, 1.5, 2], // the speed button's: they divide EACH, BEAT and FLY. Links drawing on and frame reveals keep their pace
   SETTLE: 1500,    // ms after a step's last artist starts before its animations are all done and, paused, the map can be moved
   // zoom caps, as the smallest portrait on screen (px), from the screen size; tune through use.
   // minPortrait: how far out the camera may go to show where links start (885×936 fits starting points 3 lanes up);
@@ -48,13 +53,39 @@ export function buildJourney(graph, threshold, skip = new Set()) {
 // how many artists of each rarity, most common first. Artists with no known listener count have no tier and aren't counted
 export const tiers = nodes => Object.keys(RANK).map(t => [t, nodes.filter(n => n.rarity === t).length]);
 
+/**
+ * The artists the tour stops at by default, id → why, in a few words (the strongest reason: they're added in that order); it goes through the others quickly. The first one, the rarest, the most
+ * played, the first in each of the biggest genres, and the most played of any year left without one. On a shared map:
+ * the sharer's own picks (`pick`), since it has no play counts, so one picked for those has no reason (''); an old link has neither, so it goes without favourites.
+ */
+export function highlights(nodes, { rarest, plays, genres } = JOURNEY.PICKS) {
+  const picks = new Map(), add = (ns, why) => ns.forEach((n, i) => { if (!picks.has(n.id)) picks.set(n.id, why(n, i)); }), year = n => new Date(n.first).getUTCFullYear();
+  const byPlays = nodes.filter(n => n.plays).sort((a, b) => b.plays - a.plays);
+  add(nodes.slice(0, 1), () => 'First artist');
+  add(nodes.filter(n => n.listeners > 0).sort((a, b) => a.listeners - b.listeners).slice(0, rarest), (n, i) => i ? 'One of the rarest finds' : 'Rarest find');
+  add(byPlays.slice(0, plays), (n, i) => i ? 'One of the most played' : 'Most played');
+  const lanes = [...new Set(nodes.map(n => n.lane))].filter(l => l !== 'other' && l !== 'untagged').map(l => nodes.filter(n => n.lane === l));
+  add(lanes.sort((a, b) => b.length - a.length).slice(0, genres).map(ns => ns[0]), n => `First ${n.lane} artist`);
+  const marked = nodes.filter(n => n.pick);
+  if (marked.length) return new Map(marked.map(n => [n.id, picks.get(n.id) ?? '']));
+  for (const y of new Set(nodes.map(year))) {
+    if (!nodes.some(n => year(n) === y && picks.has(n.id))) {
+      const top = byPlays.find(n => year(n) === y);
+      add([top ?? nodes.find(n => year(n) === y)], () => `${top ? 'Most played' : 'First'} find of ${y}`);
+    }
+  }
+  return picks;
+}
+
 // a step grows until its new artists would no longer fit on screen at the step zoom cap (in the half of the screen
 // left above a tall caption), the next artist is more than GAP_DAYS later, or it has MAX_N artists
-export function chunkSteps(steps, { W, H, P }) {
-  const kMin = JOURNEY.stepPortrait(W, H) / P, out = [];
+// quick: a stretch between highlights, which may zoom out further and has no limit on the gap
+export function chunkSteps(steps, { W, H, P }, quick = false) {
+  const kMin = (quick ? JOURNEY.QUICK.PORTRAIT : JOURNEY.stepPortrait(W, H)) / P, out = [];
+  const maxN = quick ? JOURNEY.QUICK.MAX_N : JOURNEY.MAX_N, gap = quick ? Infinity : JOURNEY.GAP_DAYS * 864e5;
   for (const s of steps) {
     const cur = out.at(-1);
-    if (cur && cur.length < JOURNEY.MAX_N && s.n.first - cur.at(-1).n.first < JOURNEY.GAP_DAYS * 864e5) {
+    if (cur && cur.length < maxN && s.n.first - cur.at(-1).n.first < gap) {
       const ns = [...cur, s], [x0, x1] = extent(ns, t => t.n.x), [y0, y1] = extent(ns, t => t.n.y);
       if (Math.min(W / (x1 - x0 + 2.6 * P), H * 0.5 / (y1 - y0 + 2.4 * P)) >= kMin) { cur.push(s); continue; }
     }
@@ -63,7 +94,23 @@ export function chunkSteps(steps, { W, H, P }) {
   return out;
 }
 
+// the highlights tour: every artist once, in order, the runs between highlights as quick steps (`.quick` on the array)
+export function highlightSteps(steps, picks, cam) {
+  const runs = [];
+  for (const s of steps) {
+    const quick = !picks.has(s.n.id);
+    if (runs.at(-1)?.quick !== quick) runs.push(Object.assign([], { quick }));
+    runs.at(-1).push(s);
+  }
+  return runs.flatMap(r => chunkSteps(r, cam, r.quick).map(st => Object.assign(st, { quick: r.quick })));
+}
+
 // ---------- words and cards ----------
+// a quick step's artists by genre lane, top to bottom like the map, each lane's in the order they were heard: [lane, steps][]
+export const byLane = (st, lanes) => lanes.map(l => [l, st.filter(s => s.n.lane === l)]).filter(([, ss]) => ss.length);
+// in a quick step: just who, a cover with the name under it, boxed by genre
+const mention = s => `<li>${card(s.n, 44)}<span class="jwho">${esc(s.n.name)}</span></li>`;
+const genreBox = ([lane, ss]) => `<li class="jbox"><span>${esc(lane)}</span><ul>${ss.map(mention).join('')}</ul></li>`;
 // a transition, nothing else: every drawn link in, strongest first, then the new artist, marked by its cover
 // ("A, B → [cover] C"; just "[cover] C" with none), and its rarity (none for common: a badge should mean something)
 const badge = n => { const T = STYLE.FRAMES[n.rarity]; return T ? `<i class="jbadge" style="--metal:${T.metal[1]}">${n.rarity[0].toUpperCase() + n.rarity.slice(1)}</i>` : ''; };
@@ -92,7 +139,7 @@ const summary = (J, shared, by) => `<div class="jsum">
     <div class="jacts"><button class="primary jdone"><svg class="ic" viewBox="0 0 24 24"><use href="#i-map"/></svg>${shared ? 'Explore the map' : 'Back to my map'}</button>
       ${shared ? '<button class="jmake"><svg class="ic" viewBox="0 0 24 24"><use href="#i-upload"/></svg>Make your own</button>'
         : '<button class="jshare"><svg class="ic" viewBox="0 0 24 24"><use href="#i-link"/></svg>Share</button>'}</div>
-    ${shared ? '' : '<p class="jhint">Sharing saves this map online for a year, for anyone with the link: your artists, the month and first song for each, their genres and links, and your name if you add it.</p>'}
+    ${shared ? '' : '<p class="jhint">Sharing saves this map online for a year, for anyone with the link: your artists, the month and first song for each, their genres and links, which ones are highlights, and your name if you add it.</p>'}
   </div>`;
 
 // ---------- the graph's state during the tour ----------
@@ -150,23 +197,24 @@ function stage(svg) {
 let current = null;
 const SPEED_KEY = 'dg:speed';
 
-// opts: { share: name => Promise<packed graph> } on your own map; { shared: true, make() } on a shared one
+// opts: { share: (name, highlights) => Promise<packed graph> } on your own map; { shared: true, make() } on a shared one
 export function openJourney(graph, threshold, view, opts = {}) {
   closeJourney();
   view.deselect();
   const J = buildJourney(graph, threshold, new Set([...view.svg.querySelectorAll('g.node.hidden')].map(g => g.__data__.id)));
+  const picks = highlights(J.steps.map(s => s.n)), short = picks.size < J.steps.length; // short: there's something to go through quickly
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'journey' }));
   root.innerHTML = `<button class="jclose" title="Close (Esc)" aria-label="Close the journey">×</button><div class="jpins"></div>
     <div class="jtime" aria-live="polite"></div>
     <div class="jcap"><p class="jnote"></p><ul class="jlist" aria-live="polite"></ul></div>
     <div class="jctl"><div class="jbar"><div class="sl"><input type="range" min="0" step="1" value="0" aria-label="Place in the journey"></div><div class="jyears" aria-hidden="true"></div></div>
-      <button class="jprev" aria-label="Previous step"><svg class="ic" viewBox="0 0 24 24"><use href="#i-prev"/></svg></button><button class="jplay" aria-label="Pause"><svg class="ic" viewBox="0 0 24 24"><use href="#i-pause"/></svg></button><button class="jnext" aria-label="Next step"><svg class="ic" viewBox="0 0 24 24"><use href="#i-next"/></svg></button><button class="jspeed"></button></div>`;
+      <button class="jprev" aria-label="Previous step"><svg class="ic" viewBox="0 0 24 24"><use href="#i-prev"/></svg></button><button class="jplay" aria-label="Pause"><svg class="ic" viewBox="0 0 24 24"><use href="#i-pause"/></svg></button><button class="jnext" aria-label="Next step"><svg class="ic" viewBox="0 0 24 24"><use href="#i-next"/></svg></button><button class="jspeed"></button>${short ? '<button class="jmode"></button>' : ''}</div>`;
   document.body.classList.add('cinema');
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
   const S = stage(view.svg), cap = root.querySelector('.jcap'), pins = root.querySelector('.jpins'), time = root.querySelector('.jtime');
   let speed = 1; // the viewer's own, kept on this device
   try { speed = JOURNEY.SPEEDS.find(s => s === +localStorage.getItem(SPEED_KEY)) ?? 1; } catch {}
-  let steps, i = -1, playing = true, token = 0, timer, settled = false;
+  let steps, at, i = -1, playing = true, token = 0, timer, settled = false;
   // at rest (paused, or on the end screen, with every animation done) the map can be panned and zoomed; nothing on
   // it can be opened, and artists not reached yet are hidden, so wandering ahead gives nothing away
   const rest = () => view.svg.classList.toggle('explore', settled && (!playing || i === steps.length));
@@ -217,7 +265,13 @@ export function openJourney(graph, threshold, view, opts = {}) {
     setTimeout(() => b.remove(), 1800);
   };
   const srcsOf = s => (S.into.get(s.n.id) ?? []).map(g => g.__data__).sort((a, b) => b.weight - a.weight).map(e => e.s);
-  const setAll = upTo => S.instant(() => steps.forEach((x, j) => x.forEach(s => { S.set(s.n.id, j < upTo ? 3 : 0, true); S.reveal(s.n.id, j < upTo); })));
+  // the steps, and at: artist id → the step it lights up in
+  const plan = () => {
+    steps = full || !short ? chunkSteps(J.steps, view.cam()) : highlightSteps(J.steps, picks, view.cam());
+    at = new Map(steps.flatMap((st, k) => st.map(s => [s.n.id, k])));
+    setUpBar();
+  };
+  const setAll = upTo => S.instant(() => J.steps.forEach(({ n: { id } }) => { S.set(id, at.get(id) < upTo ? 3 : 0, true); S.reveal(id, at.get(id) < upTo); }));
   // a starting point the camera couldn't fit: a pin where the line from the frame's centre to it leaves the frame
   const pinOffscreen = (st, bottom) => {
     const { t, W, P } = view.cam(), m = 44, cx = W / 2, cy = bottom / 2, seen = new Set();
@@ -247,7 +301,7 @@ export function openJourney(graph, threshold, view, opts = {}) {
     const share = fin.querySelector('.jshare');
     if (share) { // packed ahead; nothing is uploaded until the click
       let packed, link, saved; // link: the address of `saved`, once it's known
-      const pack = () => { const by = myName; packed = null; opts.share(by).then(p => { if (by === myName) packed = p; }).catch(() => { share.disabled = true; }); };
+      const pack = () => { const by = myName; packed = null; opts.share(by, picks).then(p => { if (by === myName) packed = p; }).catch(() => { share.disabled = true; }); };
       pack();
       fin.querySelector('.jname').oninput = ev => { myName = cleanName(ev.target.value); fin.querySelector('.jkick').textContent = kicker(false, myName); pack(); };
       share.onclick = async () => {
@@ -265,7 +319,7 @@ export function openJourney(graph, threshold, view, opts = {}) {
     }
   };
   const go = async k => {
-    if (!steps) { steps = chunkSteps(J.steps, view.cam()); setUpBar(); }
+    if (!steps) plan();
     const my = ++token; clearTimeout(timer); settled = false; rest();
     root.querySelector('.jfin')?.remove();
     if (k >= steps.length) { i = steps.length; return finale(my); }
@@ -274,13 +328,15 @@ export function openJourney(graph, threshold, view, opts = {}) {
     setAll(i); S.sources(null); S.lanes(new Set(st.map(s => s.n.lane))); // everything before this step lit, everything from it on dark
     pins.innerHTML = '';
     // the time and the transitions show at once and stay; the caption is laid out first so the camera knows how
-    // much screen is left above it. A lone artist's first song is apart from the list
+    // much screen is left above it. A lone artist's line (why it's a highlight, else its first song) is apart from the list
     when = fmtRange(st); mark();
     const list = cap.querySelector('.jlist');
-    list.innerHTML = st.map(s => transition(s, srcsOf(s), S.frames)).join(''); list.scrollTop = 0;
+    list.classList.toggle('quick', !!st.quick); const boxes = st.quick && byLane(st, graph.lanes);
+    list.innerHTML = boxes ? boxes.map(genreBox).join('') : st.map(s => transition(s, srcsOf(s), S.frames)).join(''); list.scrollTop = 0;
     const note = cap.querySelector('.jnote');
-    note.classList.add('wait'); // takes its space now (the framing), shows once its artist's links have drawn in
-    note.textContent = st.length === 1 && st[0].n.firstTrack ? `First song: ${st[0].n.firstTrack}` : '';
+    note.classList.toggle('head', !!st.quick);
+    note.classList.toggle('wait', !st.quick); // a lone artist's line takes its space now (the framing), shows once its artist's links have drawn in
+    note.textContent = st.quick ? `${st.length} new artist${st.length > 1 ? 's' : ''}` : st.length > 1 ? '' : picks.get(st[0].n.id) || (st[0].n.firstTrack ? `First song: ${st[0].n.firstTrack}` : '');
     cap.hidden = false;
     const { W, H, P, k0 } = view.cam(), bottom = cap.getBoundingClientRect().top - 12, kMin = JOURNEY.minPortrait(W, H) / P;
     // frame the new artists, then add starting points nearest first while they still fit at the zoom cap
@@ -295,22 +351,23 @@ export function openJourney(graph, threshold, view, opts = {}) {
     // never closer than the default view; the cap limits starting points only, the step's own artists always fit
     await view.camera((box[0] + box[1]) / 2, (box[2] + box[3]) / 2, Math.min(k0, fitK(box)), JOURNEY.FLY / speed, W / 2, bottom / 2);
     if (my !== token) return;
-    pinOffscreen(st, bottom);
+    pinOffscreen(st.quick ? [] : st, bottom);
     const lit = new Set(); S.sources(lit);
-    const rows = cap.querySelectorAll('.jlist li');
+    const lis = cap.querySelectorAll('.jlist li:not(.jbox)'), shown = boxes ? boxes.flatMap(([, ss]) => ss) : st;
+    const rows = st.map(s => lis[shown.indexOf(s)]), pace = st.quick ? JOURNEY.QUICK : JOURNEY;
     for (const [j, s] of st.entries()) { // links draw in from their lit starting points; the artist lights up, its frame revealed, as they arrive
       for (const src of srcsOf(s)) lit.add(src.id);
       S.sources(lit); S.set(s.n.id, 1); rows[j]?.classList.add('on'); // its row comes in as its links draw, and stays
-      if (rows[j]) { const r = rows[j], l = r.parentElement, below = r.offsetTop + r.offsetHeight + 14 - l.clientHeight; if (below > l.scrollTop) l.scrollTo({ top: below, behavior: 'smooth' }); } // the list is capped: follow the row in
+      if (rows[j] && !st.quick) { const r = rows[j], l = r.parentElement, below = r.offsetTop + r.offsetHeight + 14 - l.clientHeight; if (below > l.scrollTop) l.scrollTo({ top: below, behavior: 'smooth' }); } // the list is capped: follow the row in
       setTimeout(() => {
         if (my !== token) return;
-        S.set(s.n.id, 2); S.reveal(s.n.id, true, true);
+        S.set(s.n.id, 2); S.reveal(s.n.id, true, !st.quick);
         note.classList.remove('wait'); rows[j]?.classList.add('lit'); // its badge pops in as the frame lands
-        if (JOURNEY.BURST[s.n.rarity] && S.frames) burst(s.n);
-      }, S.into.get(s.n.id)?.length ? JOURNEY.DRAW : 0);
-      await sleep(JOURNEY.STAGGER / speed + (S.frames ? JOURNEY.REVEAL[s.n.rarity] ?? 0 : 0)); if (my !== token) return;
+        if (JOURNEY.BURST[s.n.rarity] && S.frames && !st.quick) burst(s.n);
+      }, S.into.get(s.n.id)?.length && !st.quick ? JOURNEY.DRAW : 0); // a quick step's artists don't wait for their links
+      await sleep(st.quick ? pace.RIPPLE / st.length / speed : pace.EACH / speed + (S.frames ? JOURNEY.REVEAL[s.n.rarity] ?? 0 : 0)); if (my !== token) return;
     }
-    if (playing && !held) timer = setTimeout(() => go(i + 1), JOURNEY.HOLD / speed);
+    if (playing && !held) timer = setTimeout(() => go(i + 1), (pace.BEAT + (st.quick ? pace.EACH * st.length - pace.RIPPLE : 0)) / speed);
     await sleep(JOURNEY.SETTLE); if (my !== token) return;
     settled = true; rest();
   };
@@ -323,6 +380,17 @@ export function openJourney(graph, threshold, view, opts = {}) {
     speed = JOURNEY.SPEEDS[(JOURNEY.SPEEDS.indexOf(speed) + 1) % JOURNEY.SPEEDS.length]; showPace();
     try { localStorage.setItem(SPEED_KEY, speed); } catch {}
   };
+  const mode = root.querySelector('.jmode');
+  if (mode) {
+    const show = () => { mode.textContent = full ? 'Full' : 'Highlights'; mode.setAttribute('aria-label', full ? 'Full journey: switch to highlights' : 'Highlights: switch to the full journey'); };
+    show();
+    mode.onclick = () => { // carries on from the artist it's at; from the end, starts over
+      full = !full; show();
+      if (!steps) return;
+      const id = steps[i]?.[0].n.id;
+      plan(); go(id ? at.get(id) : 0);
+    };
+  }
   root.querySelector('.jprev').onclick = () => go(i - 1);
   root.querySelector('.jnext').onclick = () => go(i + 1);
   root.querySelector('.jclose').onclick = closeJourney;
@@ -343,6 +411,7 @@ export function openJourney(graph, threshold, view, opts = {}) {
   };
 }
 
+let full = false; // the whole tour instead of the highlights; kept until the page is closed, like the name
 let myName = ''; // typed on the end screen; kept until the page is closed
 
 export function closeJourney() { current?.(); current = null; }

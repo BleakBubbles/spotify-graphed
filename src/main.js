@@ -121,7 +121,7 @@ function show(graph, label, note = '', mode = {}) {
   unlockJourney(!mode.live);
   els.playJourney.onclick = () => openJourney(graph, +els.slider.value, view, mode.shared
     ? { shared: true, by: graph.by, make: () => setLanding(true) }
-    : { share: by => packShare(graph, +els.slider.value, by) });
+    : { share: (by, picks) => packShare(graph, +els.slider.value, by, picks) });
   const count = c => { els.ecount.textContent = `Showing ${c} of ${graph.edges.length}`; }; // "links" is in the heading
   view.setHideRedundant(!els.showRedundant.checked);
   count(view.setThreshold(+els.slider.value));

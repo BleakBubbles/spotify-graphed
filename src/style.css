@@ -338,16 +338,32 @@ svg.tour .lane-labels text.lane-on{fill:var(--ink)} /* the Journey: the current 
 .jfrom{color:#b3b3b3}
 .jnew{display:inline-flex;align-items:center;gap:8px} /* the artist being introduced: the only one with its cover */
 .jlist .jcard{--bw:2px!important;box-shadow:none;transition:outline-color .3s}
-.jlist li:not(.on) .jcard{outline-color:transparent} /* the frame waits for its reveal on the map */
+.jlist li:not(.on,.jbox) .jcard{outline-color:transparent} /* the frame waits for its reveal on the map */
 .jlist li{transition:opacity .3s;opacity:.4} /* rows wait slightly faded, readable, and come in one by one as their links draw */
 .jlist li.on{opacity:1}
+/* a stretch between highlights, a summary: a headline over covers boxed by genre, names small under them, all of it on screen */
+.jcap:has(.quick){width:min(784px,94vw)}
+.jnote.head{font-size:20px;font-weight:800;letter-spacing:-.01em;color:var(--ink);padding:7px 18px}
+.jlist.quick{max-height:44dvh;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0;background:none;border:0;box-shadow:none}
+.jlist .jbox{display:block;opacity:1;box-sizing:border-box;max-width:100%;padding:8px 8px 10px;background:#121212e6;border:1px solid #ffffff1a;border-radius:12px;line-height:1.2}
+.jbox>span{display:block;margin-bottom:7px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;text-align:center;color:#b3b3b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} /* like the map's lane labels */
+.jbox ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.jbox li{width:76px;flex-flow:column nowrap;gap:5px;line-height:1.2}
+.jbox .on .jcard{animation:jpop .3s ease-out}
+@keyframes jpop{40%{transform:scale(1.12)}}
+.jwho{width:calc(100% + 4px);margin:0 -2px;font-size:11.5px;font-weight:700;text-align:center;overflow-wrap:break-word;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.jbox .jcard span{font-size:14px}
+@media (max-width:640px){.jnote.head{font-size:17px}.jlist.quick{gap:5px;max-height:46dvh}.jlist .jbox{padding:5px 5px 6px}.jbox>span{margin-bottom:4px;font-size:9px;letter-spacing:.04em}
+  .jbox ul{gap:5px 3px}.jbox li{width:61px;gap:3px}.jbox .jcard{--s:32px!important}.jwho{width:100%;margin:0;font-size:10.5px}}
+@media (max-height:480px){.jlist .jbox{padding:4px 6px}.jbox>span{margin-bottom:2px}.jbox .jcard{--s:24px!important}.jbox li{gap:2px}.jwho{-webkit-line-clamp:1;font-size:10.5px}} /* phones on their side */
 .jarr{color:var(--muted)}
 .jbadge{flex:none;padding:0 8px;border-radius:500px;background:var(--metal);color:#121212;font-size:11px;font-weight:800;font-style:normal;line-height:18px;opacity:0} /* holds its space until its frame lands */
 .jlist .lit .jbadge{opacity:1;animation:jbadge .35s ease-out .2s backwards}
 @keyframes jbadge{0%{opacity:0;transform:scale(.4)}40%{opacity:1;transform:scale(1.25)}}
 .jctl{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px;box-sizing:border-box;width:min(480px,92vw);background:#181818f2;border-radius:20px;padding:8px 18px 6px}
 .jctl .jspeed{position:absolute;right:12px;bottom:6px;min-width:52px;height:36px;padding:0;border:0;color:var(--muted);font-size:14px;font-weight:700} /* out of the row, so play stays centred */
-.jctl .jspeed:hover{color:var(--ink)}
+.jctl .jmode{position:absolute;left:12px;bottom:6px;height:36px;padding:0 6px;border:0;color:var(--muted);font-size:14px;font-weight:700}
+.jctl :is(.jspeed,.jmode):hover{color:var(--ink)}
 /* the progress bar: the slider's look, a year under the step it starts at */
 .jbar{width:100%}
 .jbar input{touch-action:none}

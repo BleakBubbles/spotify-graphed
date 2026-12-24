@@ -2,7 +2,7 @@
 // year (worker/index.js) under a short link, /s/<id>. If it can't be saved, the text itself is the link's #fragment. Only what the Journey shows goes in: each artist's name, the
 // month of its first listen (days are spread evenly within the month on the way back, keeping the order), its
 // genre lane and top tags, listener count, way-in song and album, one picture, and the links at or above the
-// sharer's confidence threshold, weight only, plus the sharer's name if they typed one. No play counts, exact dates or other songs.
+// sharer's confidence threshold, weight only, plus which artists are the tour's highlights and the sharer's name if they typed one. No play counts, exact dates or other songs.
 // A shared link is untrusted input: unpackShare checks every field and rebuilds picture URLs from allowlisted
 // patterns, so nothing from the link reaches the page except as text (through esc) or as one of those URLs.
 import { rarity } from './graph.js';
@@ -41,13 +41,14 @@ async function inflate(bytes) { // capped, so a tiny link can't unpack into some
   return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
 }
 
-/** The fragment (starting '#j1.') for a graph: its artists, its links at or above `threshold`, and the sharer's name if given. */
-export async function packShare(graph, threshold, name = '') {
+/** The fragment (starting '#j1.') for a graph: its artists, its links at or above `threshold`, the sharer's name if given, and the ids of the tour's highlights. */
+export async function packShare(graph, threshold, name = '', picks = new Set()) {
   const idx = new Map(graph.nodes.map((n, i) => [n.id, i]));
   const nodes = graph.nodes.map(n => [n.name, month(n.first), graph.lanes.indexOf(n.lane), n.listeners || 0,
     n.firstTrack ?? '', wayIn(n)?.name ?? '', packImg(wayIn(n)?.cover ?? n.image), n.tags.slice(0, 3)]);
   const edges = graph.edges.filter(e => e.weight >= threshold).map(e => [idx.get(e.source), idx.get(e.target), Math.round(e.weight * 1000)]);
-  return SHARE.PREFIX + b64url(await deflate(JSON.stringify({ v: 1, t: threshold, by: cleanName(name) || undefined, lanes: graph.lanes, nodes, edges })));
+  const h = graph.nodes.flatMap((n, i) => picks.has(n.id) ? [i] : []); // which, not why: no play counts
+  return SHARE.PREFIX + b64url(await deflate(JSON.stringify({ v: 1, t: threshold, by: cleanName(name) || undefined, lanes: graph.lanes, nodes, edges, h: h.length ? h : undefined })));
 }
 
 /** Stores a packed graph and gives its short address, or the long one if that fails (offline, over a limit, no server in dev). */
@@ -97,6 +98,8 @@ export async function unpackShare(hash) {
   ok(new Set(d.nodes.map(x => x[0])).size === d.nodes.length); // names are the ids
   for (const e of d.edges) ok(Array.isArray(e) && e.length === 3 && int(e[0], 0, d.nodes.length - 1) && int(e[1], e[0] + 1, d.nodes.length - 1) && int(e[2], 0, 1000));
 
+  ok(d.h === undefined || (Array.isArray(d.h) && d.h.length <= d.nodes.length && d.h.every(i => int(i, 0, d.nodes.length - 1)))); // older links have none
+
   // days spread evenly within each month, in the shared order
   const inMonth = new Map();
   for (const [, m] of d.nodes) inMonth.set(m, (inMonth.get(m) ?? 0) + 1);
@@ -112,6 +115,7 @@ export async function unpackShare(hash) {
       listeners, rarity: rarity(listeners), tags, image: unpackImg(img), genre: tags[0] ?? 'untagged', lane: d.lanes[lane],
     };
   });
+  for (const i of d.h ?? []) nodes[i].pick = true;
   const edges = d.edges.map(([s, t, w]) => ({ source: nodes[s].id, target: nodes[t].id, weight: w / 1000 }));
   return { nodes, edges, lanes: d.lanes, threshold: d.t, by: cleanName(d.by ?? '') };
 }

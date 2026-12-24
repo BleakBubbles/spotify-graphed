@@ -153,7 +153,7 @@ import { redundantLinks } from '../src/graph.js';
 }
 
 // journey: the story in first-listen order, and steps grouped by density
-import { buildJourney, chunkSteps, JOURNEY, tiers } from '../src/journey.js';
+import { buildJourney, chunkSteps, highlights, byLane, highlightSteps, JOURNEY, tiers } from '../src/journey.js';
 {
   layoutGraph(g); // the steps need positions
   const J = buildJourney(g, 0.25);
@@ -177,5 +177,28 @@ import { buildJourney, chunkSteps, JOURNEY, tiers } from '../src/journey.js';
     assert.ok(st.length <= JOURNEY.MAX_N);
     for (let i = 1; i < st.length; i++) assert.ok(st[i].n.first - st[i - 1].n.first < JOURNEY.GAP_DAYS * 864e5);
   }
-  console.log(`journey ok: ${J.steps.length} artists in ${steps.length} steps`);
+  { // highlights: the first, the rarest, the most played, the first of the big genres, and one in every year
+    const n = (id, y, plays, listeners, lane) => ({ id, first: Date.UTC(y, 0, 1), plays, listeners, lane });
+    const ns = [n('first', 2018, 6, 9e5, 'pop'), n('b', 2018, 5, 8e5, 'pop'), n('jazz', 2019, 5, 8e5, 'jazz'), n('rare', 2019, 5, 90, 'pop'),
+      n('fav', 2020, 900, 8e5, 'pop'), n('odd', 2020, 5, null, 'other'), n('quiet', 2021, 5, 8e5, 'pop'), n('gap', 2021, 7, 8e5, 'pop')];
+    const P = { rarest: 1, plays: 1, genres: 2 };
+    assert.deepEqual([...highlights(ns, P).keys()].sort(), ['fav', 'first', 'gap', 'jazz', 'rare']);
+    assert.deepEqual([...highlights(ns.map(x => ({ ...x, plays: undefined })), P).keys()].sort(), ['fav', 'first', 'jazz', 'quiet', 'rare'], 'no play counts: the first of each empty year');
+    assert.deepEqual([...highlights(ns, P).values()], ['First artist', 'Rarest find', 'Most played', 'First jazz artist', 'Most played find of 2021']);
+    // a shared map's own picks win. Why, only as far as the map shows it: not for a favourite
+    assert.deepEqual([...highlights(ns.map(x => ({ ...x, plays: undefined, pick: x.id === 'fav' || x.id === 'jazz' })), P)], [['jazz', 'First jazz artist'], ['fav', '']]);
+  }
+  const picks = highlights(g.nodes);
+  { // the highlights tour still introduces every artist once, in order; quick steps hold only the others
+    const hs = highlightSteps(J.steps, picks, { W: 885, H: 936, P: 120 });
+    assert.deepEqual(hs.flatMap(st => [...st]), J.steps);
+    assert.ok(hs.every(st => st.every(s => picks.has(s.n.id) !== st.quick) && st.length <= (st.quick ? JOURNEY.QUICK : JOURNEY).MAX_N));
+  }
+  { // a quick step's boxes: lanes in the map's order, everyone in one, in the order they were heard
+    const boxes = byLane(J.steps, g.lanes);
+    assert.deepEqual(boxes.map(([l]) => l), g.lanes.filter(l => J.steps.some(s => s.n.lane === l)));
+    assert.deepEqual(boxes.flatMap(([, ss]) => ss).sort((a, b) => a.i - b.i), J.steps);
+    assert.ok(boxes.every(([l, ss]) => ss.every((s, i) => s.n.lane === l && (!i || ss[i - 1].i < s.i))));
+  }
+  console.log(`journey ok: ${J.steps.length} artists in ${steps.length} steps, ${picks.size} highlights`);
 }

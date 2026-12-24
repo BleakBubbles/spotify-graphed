@@ -34,6 +34,11 @@ assert.equal(s.nodes[2].image, null, 'hostile picture URL dropped');
 assert.equal(s.threshold, 0.25);
 assert.equal(s.by, '', 'no name unless given');
 assert.equal((await unpackShare(await packShare(g, 0.25, '  Zoë   B. '))).by, 'Zoë B.');
+{ // the tour's highlights come along, and only when given
+  const picks = new Set([g.nodes[0].id, g.nodes[5].id]);
+  assert.deepEqual((await unpackShare(await packShare(g, 0.25, '', picks))).nodes.filter(n => n.pick).map(n => n.id), [...picks]);
+  assert.ok(s.nodes.every(n => !n.pick));
+}
 assert.equal(await unpackShare('#other'), null);
 
 // hostile links: tampered fields, bad encoding, a deflate bomb
@@ -50,6 +55,7 @@ const broken = [
   { ...base, nodes: [base.nodes[0], ['A', 241, 0, 1, '', '', '', []]] }, // the same name twice
   { ...base, nodes: [['A', 240, 3, 100, '', '', '', []]], edges: [] }, // no such lane
   { ...base, nodes: [[{}, 240, 0, 100, '', '', '', []]], edges: [] },  // a name that isn't text
+  { ...base, h: [2] }, { ...base, h: 'A' }, { ...base, h: [0, 0, 0] }, // highlights that don't exist, or too many
   { ...base, v: 2 },
 ];
 for (const b of broken) await assert.rejects(unpackShare(make(b)));
