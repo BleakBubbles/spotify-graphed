@@ -17,7 +17,7 @@ export const JOURNEY = {
   PICKS: { rarest: 4, plays: 4, genres: 4 }, // highlights: how many artists of each kind, before a year without one gets its own
   // the stretches between highlights, each a summary: more artists at once, faster. The camera goes through them in legs
   // (visits()), at most MAX_LEGS of them: each lights up in one RIPPLE (ms) and stays for EACH per artist; a BEAT ends the summary.
-  QUICK: { MAX_N: 12, EACH: 400, BEAT: 800, FLY: 900, RIPPLE: 300, MAX_LEGS: 3 },
+  QUICK: { MAX_N: 12, EACH: 400, BEAT: 800, FLY: 900, RIPPLE: 300, MAX_LEGS: 2 },
   SHORT: 12,       // a tour of this many artists or fewer has no summaries: everyone gets a stop
   REVEAL: { rare: 250, epic: 500, legendary: 1000 }, // extra ms after a frame reveal, so the grand ones aren't rushed
   BURST: { epic: { sparks: 16, reach: 1 }, legendary: { sparks: 32, reach: 1.7, ring: true } }, // reach: how far out it flies
