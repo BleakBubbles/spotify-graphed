@@ -5,7 +5,7 @@
 // sharer's confidence threshold, weight only, plus which artists are the tour's highlights and the sharer's name if they typed one. No play counts, exact dates or other songs.
 // A shared link is untrusted input: unpackShare checks every field and rebuilds picture URLs from allowlisted
 // patterns, so nothing from the link reaches the page except as text (through esc) or as one of those URLs.
-import { rarity } from './graph.js';
+import { rarity, redundantLinks } from './graph.js';
 
 export const SHARE = { PREFIX: '#j1.', MAX_CHARS: 200_000, MAX_BYTES: 1 << 20, MAX_NODES: 500, MAX_EDGES: 30_000, MAX_NAME: 30, ID: /^[A-Za-z0-9]{10}$/ };
 
@@ -41,14 +41,25 @@ async function inflate(bytes) { // capped, so a tiny link can't unpack into some
   return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
 }
 
-/** The fragment (starting '#j1.') for a graph: its artists, its links at or above `threshold`, the sharer's name if given, and the ids of the tour's highlights. */
-export async function packShare(graph, threshold, name = '', picks = new Set()) {
+const yearOf = n => new Date(n.first).getUTCFullYear();
+// one year of a graph: the artists first heard then, the earlier ones whose links lead to them (as drawn: not the
+// redundant ones), and those links. Nothing else of the listener's history goes in the link, unused genre lanes included
+function oneYear(graph, threshold, year) {
+  const byId = new Map(graph.nodes.map(n => [n.id, n])), drawn = graph.edges.filter(e => e.weight >= threshold), gone = redundantLinks(drawn);
+  const into = drawn.filter(e => !gone.has(e) && yearOf(byId.get(e.target)) === year), from = new Set(into.map(e => e.source));
+  const nodes = graph.nodes.filter(n => yearOf(n) === year || from.has(n.id));
+  return { nodes, edges: into, lanes: graph.lanes.filter(l => nodes.some(n => n.lane === l)) };
+}
+
+/** The fragment (starting '#j1.') for a graph: its artists, its links at or above `threshold`, the sharer's name if given, the ids of the tour's highlights, and the year if it's of one alone. */
+export async function packShare(graph, threshold, name = '', picks = new Set(), year = null) {
+  if (year) graph = oneYear(graph, threshold, year);
   const idx = new Map(graph.nodes.map((n, i) => [n.id, i]));
   const nodes = graph.nodes.map(n => [n.name, month(n.first), graph.lanes.indexOf(n.lane), n.listeners || 0,
     n.firstTrack ?? '', wayIn(n)?.name ?? '', packImg(wayIn(n)?.cover ?? n.image), n.tags.slice(0, 3)]);
   const edges = graph.edges.filter(e => e.weight >= threshold).map(e => [idx.get(e.source), idx.get(e.target), Math.round(e.weight * 1000)]);
   const h = graph.nodes.flatMap((n, i) => picks.has(n.id) ? [i] : []); // which, not why: no play counts
-  return SHARE.PREFIX + b64url(await deflate(JSON.stringify({ v: 1, t: threshold, by: cleanName(name) || undefined, lanes: graph.lanes, nodes, edges, h: h.length ? h : undefined })));
+  return SHARE.PREFIX + b64url(await deflate(JSON.stringify({ v: 1, t: threshold, by: cleanName(name) || undefined, lanes: graph.lanes, nodes, edges, h: h.length ? h : undefined, y: year ?? undefined })));
 }
 
 /** Stores a packed graph and gives its short address, or the long one if that fails (offline, over a limit, no server in dev). */
@@ -71,7 +82,7 @@ export async function loadShare({ pathname, hash }) {
 }
 
 /**
- * A graph from a fragment, shaped like buildGraph's ({ nodes, edges, lanes }) plus { threshold, by } (by: the sharer's name, or ''); null if
+ * A graph from a fragment, shaped like buildGraph's ({ nodes, edges, lanes }) plus { threshold, by, year } (by: the sharer's name, or ''; year: if it's of one year, else null); null if
  * the fragment isn't a share link. Throws on a broken or tampered link.
  */
 export async function unpackShare(hash) {
@@ -99,6 +110,8 @@ export async function unpackShare(hash) {
   for (const e of d.edges) ok(Array.isArray(e) && e.length === 3 && int(e[0], 0, d.nodes.length - 1) && int(e[1], e[0] + 1, d.nodes.length - 1) && int(e[2], 0, 1000));
 
   ok(d.h === undefined || (Array.isArray(d.h) && d.h.length <= d.nodes.length && d.h.every(i => int(i, 0, d.nodes.length - 1)))); // older links have none
+  const lastYear = 2000 + Math.floor(d.nodes.at(-1)[1] / 12);
+  ok(d.y === undefined || d.y === lastYear); // a year's journey: earlier artists only led to it, and none came later
 
   // days spread evenly within each month, in the shared order
   const inMonth = new Map();
@@ -117,5 +130,5 @@ export async function unpackShare(hash) {
   });
   for (const i of d.h ?? []) nodes[i].pick = true;
   const edges = d.edges.map(([s, t, w]) => ({ source: nodes[s].id, target: nodes[t].id, weight: w / 1000 }));
-  return { nodes, edges, lanes: d.lanes, threshold: d.t, by: cleanName(d.by ?? '') };
+  return { nodes, edges, lanes: d.lanes, threshold: d.t, by: cleanName(d.by ?? ''), year: d.y ?? null };
 }

@@ -2,11 +2,11 @@ import { parsePlays, buildArtists, selectArtists, HISTORY } from './parse.js';
 import { MetaBrainz, enrichArtists, secondsPerArtist } from './metabrainz.js';
 import { addLinks, buildGraph } from './graph.js';
 import { layoutGraph } from './layout.js';
-import { renderGraph, stackAlbums, esc } from './render.js';
+import { renderGraph, stackAlbums } from './render.js';
 import { demoData, addDemoCovers } from './demo.js';
 import { fetchCovers } from './covers.js';
 import { unzip } from './unzip.js';
-import { openJourney } from './journey.js';
+import { openSetup } from './journey.js';
 import { loadShare, packShare, unpackShare } from './share.js';
 
 const $ = id => document.getElementById(id);
@@ -119,9 +119,9 @@ function show(graph, label, note = '', mode = {}) {
   view = renderGraph(els.svg, els.tip, graph, layout);
   els.playJourney.hidden = false;
   unlockJourney(!mode.live);
-  els.playJourney.onclick = () => openJourney(graph, +els.slider.value, view, mode.shared
+  els.playJourney.onclick = () => openSetup(graph, +els.slider.value, view, mode.shared
     ? { shared: true, by: graph.by, make: () => setLanding(true) }
-    : { share: (by, picks) => packShare(graph, +els.slider.value, by, picks) });
+    : { share: (by, picks, year) => packShare(graph, +els.slider.value, by, picks, year) });
   const count = c => { els.ecount.textContent = `Showing ${c} of ${graph.edges.length}`; }; // "links" is in the heading
   view.setHideRedundant(!els.showRedundant.checked);
   count(view.setThreshold(+els.slider.value));
@@ -259,28 +259,14 @@ els.zoomOut.addEventListener('click', () => view?.zoomBy(1 / 1.5));
 slid();
 if (!location.hash.startsWith('#j1.') && !location.pathname.startsWith('/s/')) setLanding(true); // a share link opens straight onto its map
 
-// a share link (/s/<id>, or #j1.… with the journey in the link itself): someone's journey. It opens on a title card over their map; Play runs
-// the Journey, which ends on the map; "Make your own" opens the landing
+// a share link (/s/<id>, or #j1.… with the journey in the link itself): someone's journey. It opens on the Journey's start screen over
+// their map; Play runs it, which ends on the map; "Make your own" opens the landing
 async function openShared() {
   let g;
   try { g = await unpackShare(await loadShare(location)); } catch (err) { setLanding(true); status(err.message, 'error'); return; }
   if (!g) return;
   els.slider.value = g.threshold; slid();
-  show(g, g.by ? `${g.by}'s journey` : 'Shared journey', '', { shared: true });
-  const years = [g.nodes[0], g.nodes.at(-1)].map(n => new Date(n.first).getUTCFullYear());
-  const intro = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'shared-intro' }));
-  intro.innerHTML = `<div class="sintro" role="dialog" aria-modal="true" aria-labelledby="sintro-title">
-    <svg class="slogo" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-logo"/></svg>
-    <div class="jkick">${g.by ? `${esc(g.by)}'s` : 'A'} music journey</div>
-    <h1 id="sintro-title">${g.nodes.length} artists, ${years[0]}${years[1] > years[0] ? `–${years[1]}` : ''}</h1>
-    <div class="jacts"><button class="primary splay"><svg class="ic" viewBox="0 0 24 24"><use href="#i-play"/></svg>Play the journey</button>
-      <button class="smap"><svg class="ic" viewBox="0 0 24 24"><use href="#i-map"/></svg>Explore the map</button></div>
-    <button class="link smake">Make your own</button></div>`;
-  $('chrome').inert = true;
-  const close = () => { intro.remove(); $('chrome').inert = false; };
-  intro.querySelector('.splay').onclick = () => { close(); els.playJourney.click(); };
-  intro.querySelector('.smap').onclick = close;
-  intro.querySelector('.smake').onclick = () => { close(); setLanding(true); };
-  intro.querySelector('.splay').focus();
+  show(g, g.by ? `${g.by}'s ${g.year ?? 'journey'}` : 'Shared journey', '', { shared: true });
+  els.playJourney.click(); // the start screen
 }
 openShared();

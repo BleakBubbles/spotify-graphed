@@ -39,6 +39,15 @@ assert.equal((await unpackShare(await packShare(g, 0.25, '  Zoë   B. '))).by, '
   assert.deepEqual((await unpackShare(await packShare(g, 0.25, '', picks))).nodes.filter(n => n.pick).map(n => n.id), [...picks]);
   assert.ok(s.nodes.every(n => !n.pick));
 }
+{ // one year: its artists and the earlier ones linked to them, nothing else of the history
+  const yearOf = n => new Date(n.first).getUTCFullYear(), Y = 2022, of = g.nodes.filter(n => yearOf(n) === Y).map(n => n.id);
+  const y = await unpackShare(await packShare(g, 0.25, '', new Set([of[0], g.nodes[0].id]), Y)), rest = y.nodes.filter(n => yearOf(n) !== Y);
+  assert.equal(y.year, Y); assert.equal(s.year, null);
+  assert.deepEqual(y.nodes.filter(n => yearOf(n) === Y).map(n => n.id), of);
+  assert.ok(rest.length > 0 && rest.every(n => yearOf(n) < Y && y.edges.some(e => e.source === n.id)));
+  assert.ok(y.nodes.length < g.nodes.length && y.edges.every(e => of.includes(e.target)));
+  assert.ok(y.lanes.every(l => y.nodes.some(n => n.lane === l)), 'no unused genres');
+}
 assert.equal(await unpackShare('#other'), null);
 
 // hostile links: tampered fields, bad encoding, a deflate bomb
@@ -56,6 +65,7 @@ const broken = [
   { ...base, nodes: [['A', 240, 3, 100, '', '', '', []]], edges: [] }, // no such lane
   { ...base, nodes: [[{}, 240, 0, 100, '', '', '', []]], edges: [] },  // a name that isn't text
   { ...base, h: [2] }, { ...base, h: 'A' }, { ...base, h: [0, 0, 0] }, // highlights that don't exist, or too many
+  { ...base, y: 2019 }, { ...base, y: 2021 }, { ...base, y: '2020' }, // a year with later artists, with none, or not a number
   { ...base, v: 2 },
 ];
 for (const b of broken) await assert.rejects(unpackShare(make(b)));

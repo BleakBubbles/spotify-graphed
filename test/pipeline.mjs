@@ -153,7 +153,7 @@ import { redundantLinks } from '../src/graph.js';
 }
 
 // journey: the story in first-listen order, and steps grouped by density
-import { buildJourney, chunkSteps, highlights, byLane, highlightSteps, JOURNEY, tiers } from '../src/journey.js';
+import { buildJourney, chunkSteps, highlights, byLane, duration, highlightSteps, legs, JOURNEY, tiers } from '../src/journey.js';
 {
   layoutGraph(g); // the steps need positions
   const J = buildJourney(g, 0.25);
@@ -188,10 +188,29 @@ import { buildJourney, chunkSteps, highlights, byLane, highlightSteps, JOURNEY, 
     // a shared map's own picks win. Why, only as far as the map shows it: not for a favourite
     assert.deepEqual([...highlights(ns.map(x => ({ ...x, plays: undefined, pick: x.id === 'fav' || x.id === 'jazz' })), P)], [['jazz', 'First jazz artist'], ['fav', '']]);
   }
+  { // one year: only its artists, and reasons that say which year they're about
+    const y = buildJourney(g, 0.25, new Set(), 2022).steps.map(s => s.n);
+    assert.ok(y.length > 0 && y.length < g.nodes.length && y.every(n => new Date(n.first).getUTCFullYear() === 2022));
+    const why = [...highlights(y, JOURNEY.PICKS, 2022).values()];
+    assert.ok(why[0] === 'First find of 2022' && why.every(w => w.endsWith(' of 2022')), why.join());
+  }
+  { // camera legs: neighbouring lanes together, a tall lane whole even if its first artist would fit with the ones above, one too tall split top to bottom
+    const cam = { W: 885, H: 936, P: 120 }, at = (lane, ...ys) => ys.map(y => ({ lane, n: { x: 0, y } })), ys = st => legs(st, cam).map(l => l.map(s => s.n.y));
+    assert.deepEqual(ys([...at(0, 0), ...at(1, 300), ...at(2, 600, 1300)]), [[0, 300], [600, 1300]]);
+    assert.deepEqual(ys(at(0, 2000, 0, 1900, 100)), [[0, 100], [1900, 2000]]);
+  }
   const picks = highlights(g.nodes);
   { // the highlights tour still introduces every artist once, in order; quick steps hold only the others
     const hs = highlightSteps(J.steps, picks, { W: 885, H: 936, P: 120 });
     assert.deepEqual(hs.flatMap(st => [...st]), J.steps);
+    const cam = { W: 885, H: 936, P: 120 };
+    assert.ok(duration(hs, cam) < duration(steps, cam), 'highlights are the shorter tour');
+    for (const st of hs.filter(st => st.quick)) { // a summary's camera legs: everyone once, lanes top to bottom, never too small
+      const ls = legs(st, cam), kMin = JOURNEY.QUICK.portrait(cam.W, cam.H) / cam.P, span = (l, f) => Math.max(...l.map(f)) - Math.min(...l.map(f));
+      assert.deepEqual(ls.flat().sort((a, b) => a.i - b.i), [...st]);
+      assert.ok(ls.flat().every((s, i, a) => !i || a[i - 1].lane <= s.lane));
+      for (const l of ls) assert.ok(l.length === 1 || Math.min(cam.W / (span(l, s => s.n.x) + 2.6 * cam.P), cam.H * 0.5 / (span(l, s => s.n.y) + 2.4 * cam.P)) >= kMin);
+    }
     assert.ok(hs.every(st => st.every(s => picks.has(s.n.id) !== st.quick) && st.length <= (st.quick ? JOURNEY.QUICK : JOURNEY).MAX_N));
   }
   { // a quick step's boxes: lanes in the map's order, everyone in one, in the order they were heard

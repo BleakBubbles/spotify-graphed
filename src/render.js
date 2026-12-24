@@ -607,6 +607,32 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   // card's offset from the centre, in units of LIGHT_DISTANCE, so a card crossing under the light sees
   // the sheen sweep corner to corner, and cards far from it catch little
   const sheenSel = nodeSel.selectAll('.sheen');
+  // --- genre labels
+  const labelUp = R + STYLE.SONGS_SHOWN * STYLE.STACK_OFFSET + 22; // just above the lane's portraits and the cards peeking out of them
+  const rows = lanes.map(g => ({ g, on: false, y: layout.laneY.get(g), low: 0 })); // y: the row it labels; low: its lowest lit artist, world px
+  const labelSel = gLaneLabels.selectAll('text').data(rows).join('text').attr('x', 16).text(r => r.g);
+  function placeLanes() {
+    labelSel.attr('y', r => {
+      const y = transform.applyY(r.y - labelUp);
+      return r.on && transform.applyY(r.low) > 60 ? Math.max(24, y) : y; // a lit one isn't cut off at the top while its artists show
+    });
+  }
+  /** The Journey: these artists' genres stand out (none: all back to rest). In a crowded genre artists sit far from
+   * their row, so the label moves next to them. */
+  function lightLanes(ns = []) {
+    const to = rows.map(r => {
+      const [a, b] = d3.extent(ns.filter(n => n.lane === r.g), n => n.y), home = layout.laneY.get(r.g);
+      r.on = a !== undefined;
+      if (r.on) r.low = b;
+      return r.on ? Math.max(a, Math.min(b, home)) : home;
+    });
+    labelSel.classed('lane-on', r => r.on);
+    const mix = rows.map((r, i) => d3.interpolateNumber(r.y, to[i]));
+    svg.transition('lanes').duration(DUR && 700).ease(d3.easeCubicInOut).tween('y', () => t => {
+      rows.forEach((r, i) => { r.y = mix[i](t); }); placeLanes();
+    });
+  }
+
   function redraw() {
     const W = svgEl.clientWidth, H = svgEl.clientHeight;
     gWorld.attr('transform', transform);
@@ -626,9 +652,7 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     });
     pattern.attr('patternTransform', transform);
     gridline.attr('stroke-width', 1 / transform.k); // keep gridlines 1px on screen
-    gLaneLabels.selectAll('text').data(lanes).join('text')
-      .attr('x', 16).attr('y', g => transform.applyY(layout.laneY.get(g) - R - STYLE.SONGS_SHOWN * STYLE.STACK_OFFSET - 22))
-      .text(g => g); // just above the lane's portraits and the cards peeking out of them
+    placeLanes();
     gMarker.selectAll('*').remove();
     if (marker !== null) { // the hovered song's true first-play date, on the time axis
       const x = transform.applyX(layout.x(marker));
@@ -662,11 +686,11 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
   };
   // whole graph on screen, in whichever of the free areas ([left, top, right, bottom], clear of the controls) shows it
   // largest; over the whole screen if they're all too cramped
-  const fitTransform = (areas = []) => {
-    const [x0, x1] = d3.extent(nodes, n => n.x), [y0, y1] = d3.extent(nodes, n => n.y);
+  const fitTransform = (areas = [], ns = nodes) => {
+    const [x0, x1] = d3.extent(ns, n => n.x), [y0, y1] = d3.extent(ns, n => n.y);
     const w = x1 - x0 + 2 * P, h = y1 - y0 + 2 * P, scale = ([l, t, r, b]) => Math.min((r - l) / w, (b - t) / h);
     const whole = [0, 0, svgEl.clientWidth, svgEl.clientHeight - 40];
-    const best = d3.greatest(areas, scale) ?? whole, at = scale(best) >= 0.6 * scale(whole) ? best : whole, k = scale(at);
+    const best = d3.greatest(areas, scale) ?? whole, at = scale(best) >= 0.6 * scale(whole) ? best : whole, k = Math.min(scale(at), svgEl.clientWidth / (across() * P)); // a few artists: no closer than the default view
     return d3.zoomIdentity.translate((at[0] + at[2]) / 2 - k * (x0 + x1) / 2, (at[1] + at[3]) / 2 - k * (y0 + y1) / 2).scale(k);
   };
   const fit = areas => svg.call(zoom.transform, fitTransform(areas));
@@ -717,14 +741,15 @@ export function renderGraph(svgEl, tipEl, graph, layout) {
     home,
     zoomBy: f => svg.transition().duration(250).call(zoom.scaleBy, f), // the map's + and − buttons, about the screen centre
     // for the journey (journey.js): its own camera, the graph's elements, and closing what's selected
-    fitAnimated: (ms, areas) => glide(fitTransform(areas), ms),
+    fitAnimated: (ms, areas, ns) => glide(fitTransform(areas, ns), ms), // ns: the artists to fit (all, unless given)
     // put world point (cx, cy) at screen point (sx, sy) at scale k, over ms
     camera: (cx, cy, k, ms, sx, sy) => glide(d3.zoomIdentity.translate(sx - k * cx, sy - k * cy).scale(k), ms),
     // the current transform, the screen size, the portrait size and the default view's scale
     cam: () => ({ t: transform, W: svgEl.clientWidth, H: svgEl.clientHeight, P, k0: svgEl.clientWidth / (across() * P) }),
+    lightLanes,
     svg: svgEl,
     deselect: () => closeAll(),
     edgeCount: count,
-    destroy() { svg.interrupt('settle'); ro.disconnect(); window.removeEventListener('keydown', onKey); panel.remove(); key.remove(); },
+    destroy() { svg.interrupt('settle').interrupt('lanes'); ro.disconnect(); window.removeEventListener('keydown', onKey); panel.remove(); key.remove(); },
   };
 }
